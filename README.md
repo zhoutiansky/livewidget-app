@@ -1,0 +1,140 @@
+# LiveWidget 沙盒 · 本地可视化验证台
+
+86 寸教室大屏（1920×1080 基准）教学 GenUI 的**验收用**单页沙盒：固定 OS 外壳 + 3 大模板 + 严格 JSON 数据注入。
+
+```bash
+npm install
+npm run dev          # http://127.0.0.1:5180
+```
+
+> 本机 npm 出网正常，但**子进程创建被运行环境限制**（`spawn EPERM`），因此 `npm install` 需要加 `--ignore-scripts`；`esbuild.exe` 在启动 dev server 时会被拉起，若在受限 shell 内运行需放开进程权限。
+
+## 版式（上观下控）
+
+| 区域 | 高度 | 内容 |
+| --- | --- | --- |
+| 顶部 | 92px | 左上：无边框大号标题 + 学科微色标签 + 学段/模板名；右上：教学提示（纯展示，**无任何按钮**） |
+| 中上 65% | 700px | `UI 信息区`：主视觉 / 直接操弄画布（模板渲染区） |
+| 下半 15% | 132px | `控件交互区`：时间轴 / 滑块 / 分段胶囊；热区全部 ≥ 56px；无控件时自动折叠 |
+| 最底 | — | 居中三胶囊：`预设 + JSON` ｜ `✨ 输入需求实时生成` ｜ `批注 / 重置 / 浅深色切换` |
+
+整页 `1920×1080` 固定舞台按视口等比缩放，`overflow:hidden` —— 任何分辨率下都**不出现页面滚动条**。
+
+## 状态可通过 URL 复现（便于回归与截图）
+
+```
+/?preset=sushi|refraction|cell|unitcircle
+ &theme=paper|board
+ &angle=35&mode=water2air        # 动态实验模板
+ &variant=plant&compare=1        # 结构解剖模板
+ &active=3                       # 时空叙事模板
+```
+
+## 两种接入口
+
+1. **JSON 调试抽屉**：粘贴 Skill 输出的 JSON → 用与 Skill 同一份契约（`../livewidget-pedagogy-skill/schema.json` + `scripts/contract.mjs`）校验 → 上屏。
+2. **实时生成**：底部中间胶囊 → 一句话需求 → 走服务端 `POST /api/generate`。
+
+### 服务端 /api/generate（Single Source of Truth）
+
+```
+浏览器 --POST /api/generate--> vite 中间件 / api/generate.js
+                                   ├─ 现读 SKILL.md + schema.json（改了立刻生效，不用重启）
+                                   ├─ 现读 .env.local 取 DEEPSEEK_API_KEY（不出服务端）
+                                   ├─ DeepSeek（response_format: json_object）
+                                   └─ validateAndRepair：Schema 校验 → 确定性修复 → 仍不合法则带错误回喂模型自纠 1 次 → 两次都不过就 422 拒绝渲染
+```
+
+- 本地：`vite.config.js` 的 `livewidgetApi()` 中间件。
+- 线上：`api/generate.js`（Vercel Serverless）复用同一份 `server/livewidget.mjs`，部署时把 `livewidget-pedagogy-skill/` 一并放到仓库根。
+- 前端可传 `{ prompt, current }`，`current` 为当前教具 JSON，即「在现有教具上微调」。
+
+### 配置密钥
+
+复制 `env.example` 为 `.env.local`（同目录），填：
+
+| 变量 | 必填 | 说明 |
+| --- | --- | --- |
+| `DEEPSEEK_API_KEY` | 是 | `sk-...`；只被服务端读取 |
+| `DEEPSEEK_BASE_URL` | 否 | 默认 `https://api.deepseek.com`（已验证可连通） |
+| `DEEPSEEK_MODEL` | 否 | 默认 `deepseek-flash`（官方实测可用：`deepseek-flash` / `deepseek-v4-pro`） |
+
+保存即生效（每次请求重新读），无需重启。未配置时接口返回 `400 NO_KEY` 并给出确切路径，UI 里同时保留「改用离线示例」。
+
+## 目录
+
+```
+src/
+  App.jsx                     外壳：上观下控布局 / 抽屉 / 批注 / 主题
+  index.css                   Design Tokens（纸感 + 暖黑板、学科点缀色、tabular-nums）
+  stages/TimelineMapStage.jsx      时空叙事（矢量行迹 + 情绪曲线）
+  stages/InteractiveCanvasStage.jsx 动态实验（折射 / 单位圆，rAF 60fps）
+  stages/AnatomyBlockStage.jsx      结构解剖（内置细胞图谱）+ syntax/flow 双引擎调度
+  stages/ProgrammableStage.jsx      programmable 可编程实验画布（沙盒脚本 + 绘图文具 + 60fps）
+  stages/SyntaxStage.jsx            句式/公式积木（弧线标注 + 主干切换）
+  stages/FlowStage.jsx              流程/循环图谱（自动排布 + 上下游高亮 + 逐步推演）
+  components/Sheet.jsx        JSON 抽屉 + 实时生成（加载态 / 错误态 / 离线兜底）
+  components/AnnotationLayer.jsx 全画布手写批注层（DPR 适配 / Pointer Events / 贝塞尔平滑）
+  lib/presets.js              直接引用 Skill 夹具，不做副本
+  lib/deepseek.js             调用 /api/generate（不含任何密钥）
+server/livewidget.mjs        契约校验 + 确定性修复 + DeepSeek 调用（本地与 Vercel 共用）
+api/generate.js             Vercel Serverless 入口
+scripts/
+  cdp.mjs                     CDP 客户端（真实鼠标事件 / 截图 / 度量）
+  verify.mjs                  1920×1080 四项验收（滚动 / 字号 / 热区 / 抖动 / 控制台）
+  shots.mjs                   批量状态截图
+  mkpreview.mjs               由真实源码生成 live-canvas 预览件
+  check-curve.mjs             圆点是否正圆 / 年份是否压扁 / 点击是否出现焦点框
+  check-generate.mjs          生成态：无 Key 报错文案 + 离线兜底
+  verify-r3.mjs               年份留白 / 文字遮罩 / 触控网格 / 整圈高亮 / 降级布局
+  stress.mjs                  前瞻压力：10/16 节点滚动、10 结构滚动、10 概念卡、θ=90°
+  qa-regression.mjs           【永久回归】往返切页 + 按钮矩阵 + 批注落点（69 项，失败即退出 1）
+  ios-shots.mjs               iPadOS 视觉验收：轨道/徽章/句式弧线/胶囊（20 项断言）
+  ai-smoke.mjs                真实 API 冒烟：生成 → 注入 → 交互断言 → 截图（LW_REUSE=1 复用已生成 JSON）
+  test-server.mjs             服务端逻辑自测（NO_KEY / BAD_KEY / 修复）
+  fetch-vendor.mjs            离线兜底资源抓取（当前流程未使用，保留备用）
+docs/screenshots/             验收截图
+```
+
+## 验收脚本
+
+```bash
+npm run qa                # 永久回归：往返切页 + 硬断言，失败直接退出码 1
+node scripts/verify.mjs   # 需先启动 dev server 与一个带 --remote-debugging-port 的 Chromium/Edge
+node scripts/shots.mjs
+```
+
+契约现在是 7 种 data.kind（timeline / refraction / unitCircle / programmable / anatomy / syntax / flow），分布在 3 个模板下。
+
+最近一次结果（`verify.mjs` + `check-curve.mjs`）：4 个预设均 `scroll=1080×1920`（零滚动）、最小字号 `14px`、所有热区 `≥56px` 且落在屏幕下部、读数宽度恒为 `157.5px`（拖动无抖动）、控制台 `0` 条 error/warning。
+`check-curve.mjs` 的关键读数是硬证据：曲线 `viewBox` 与 CSS 尺寸完全相等（1742×116，非等比拉伸已消失），圆点 `14×14 / 5.6×5.6 / 10×10` 全为正圆，年份 `fontSize 14px` 渲染高度 17px；点击后 `focus-visible=false`、无描边，键盘 Tab 才出现软环。
+
+## 防御性设计（面向 AI 实时生成的边界数据）
+
+| 模板 | 兜底行为 |
+| --- | --- |
+| TimelineMapStage | 曲线层**零 JS 测量**：viewBox 0 0 1000 100 + preserveAspectRatio=none 画线，圆点/年份用百分比 HTML 定位，≥8 节点切横向滚动（minWidth=(n-1)*140+80）；地图坐标钳进 [12%,88%]×[16%,92%]，边缘标签自动改锚点；右栏内部滚动 |
+| AnatomyBlockStage | 对比模式两细胞各自独立 viewBox + gap，结构上不可能重合；结构 >8 项时右栏网格内部滚动；无结构时给空态文案；conceptGrid 承载未收录主题 |
+| InteractiveCanvasStage | NaN/Infinity 统一降级；Math.asin 入参钳到 ±1；tan 奇点显示 ∞ 而非科学计数法；控件 0–3 组合不换行不小于 56px |
+
+## 手写批注
+
+底栏画笔 → 信息区上方浮出笔色胶囊（墨黑 / 重点红 / 学科靛）+ 撤销一笔 / 清空笔迹 / 完成批注。
+批注层是 DPR 适配的透明 canvas：笔迹以**归一化坐标**存储（`nx=(clientX-rect.left)/rect.width`），重绘时乘回当前可视尺寸，因此父级 `transform: scale`、高 DPI、窗口缩放都不会偏移或变形；每次重绘 `setTransform` 重置矩阵。窗口 resize 走兜底重新 fit（ResizeObserver 看不到祖先 scale 变化）。
+
+## 三种渲染模式（kind 路由）
+
+| kind | 引擎 | 适用 |
+| --- | --- | --- |
+| `timeline` | TimelineMapStage | 时空叙事 |
+| `refraction` / `unitCircle` | 内置 Canvas 预设 | 折射、单位圆 |
+| `programmable` | ProgrammableStage | 任意「拖滑块→现象连续变化」的数理化/音乐课题 |
+| `anatomy` | 内置细胞矢量图谱 | 仅真核细胞 |
+| `syntax` | SyntaxStage | 句子成分 / 公式拆解 |
+| `flow` | FlowStage | 过程、循环、因果链 |
+
+## 视觉规范（iPadOS 课堂版）
+
+工艺规范沉淀在 `../livewidget-visual-craft/SKILL.md`：去硬边框靠光影分层、苹果级激活态（上浮 + 淡彩底 + 同色 1.5px 描边 + 环境影）、iOS 分段控件、反幽灵置灰（文字不透明度 ≥ 0.72）、空心尖角箭头。
+
+Design Tokens 已同步：画布 `#F5F5F7`、卡片 `#FFFFFF` + `1px rgba(0,0,0,0.05)` 发丝环 + `0 2px 10px / 0 8px 24px` 双层漫射影、分段控件底槽 `rgba(0,0,0,0.05)`、缓动 `cubic-bezier(0.22, 1, 0.36, 1)`。

@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "1.0",
+  "template": "InteractiveCanvasStage",
+  "meta": {
+    "title": "二次函数最大利润",
+    "subject": "数学",
+    "accent": "indigo",
+    "grade": "初中"
+  },
+  "pedagogy": {
+    "keyPoint": "总利润是降价的二次函数，x=2.5 元时取最大值 6125 元。",
+    "misconceptions": [
+      "以为降价越多，销量越大利润越高",
+      "把单件利润固定为 20 元",
+      "忽略售价与销量同时变化"
+    ],
+    "variables": [
+      "降价 x"
+    ]
+  },
+  "caption": {
+    "text": "降价 2.5 元时，单件利润 17.5 元、日销 350 件，总利润 6125 元。",
+    "tone": "insight"
+  },
+  "data": {
+    "kind": "programmable",
+    "formula": "P = (20 - x)(300 + 20x)",
+    "formulaNote": "利润 = 单件利润 × 销量",
+    "controls": [
+      {
+        "id": "x",
+        "key": "x",
+        "type": "slider",
+        "label": "降价 x",
+        "min": 0,
+        "max": 12,
+        "step": 0.5,
+        "default": 0,
+        "unit": "元"
+      }
+    ],
+    "telemetryScript": "const x=params.x; const price=60-x; const qty=300+20*x; const unit=20-x; const P=unit*qty; return {values:[{label:'降价 x',value:x.toFixed(1),unit:'元'},{label:'日销量',value:qty.toFixed(0),unit:'件'},{label:'单件利润',value:unit.toFixed(1),unit:'元'},{label:'日利润 P',value:P.toFixed(0),unit:'元'}],formula:'P = (20 - x)(300 + 20x)',note:x===2.5?'x=2.5 时利润最大':'观察利润先增后减',warn:unit<0||P<0};",
+    "drawScript": "const {width:w,height:h,params:p,theme:T,draw:D}=api; const x0=w*0.16, x1=w*0.90, y0=h*0.78, y1=h*0.16; const xMax=12, pMax=6500; const sx=v=>x0+(v/xMax)*(x1-x0); const sy=v=>y0-(v/pMax)*(y0-y1); D.line(x0,y0,x1,y0,{stroke:T.line,width:2}); D.line(x0,y0,x0,y1,{stroke:T.line,width:2}); for(let i=0;i<=6;i++){const gx=x0+(x1-x0)*i/6; const gv=xMax*i/6; D.dashedLine(gx,y0,gx,y1,{stroke:T.grid,opacity:0.55}); D.label(String(Math.round(gv)),gx,y0+22,{size:12,color:T.muted,align:'center'});} for(let i=0;i<=4;i++){const gy=y1+(y0-y1)*i/4; const gv=pMax*(1-i/4); D.dashedLine(x0,gy,x1,gy,{stroke:T.grid,opacity:0.55}); D.label(String(Math.round(gv)),x0-12,gy+4,{size:12,color:T.muted,align:'right'});} const pts=[]; for(let i=0;i<=160;i++){const x=xMax*i/160; const P=(20-x)*(300+20*x); pts.push({x:sx(x),y:sy(P)});} D.curve(pts,{stroke:T.accent,width:2.6}); const x=Math.max(0,Math.min(p.x,xMax)); const P=(20-x)*(300+20*x); const px=sx(x), py=sy(P); D.dashedLine(px,y0,px,py,{stroke:T.muted,opacity:0.55}); D.dashedLine(x0,py,px,py,{stroke:T.muted,opacity:0.55}); D.circle(px,py,8,{fill:T.accent,stroke:T.bg,width:2}); const ox=2.5, oP=(20-ox)*(300+20*ox); D.circle(sx(ox),sy(oP),5,{fill:T.danger,stroke:T.bg,width:1.5}); D.label('顶点 x=2.5 元，P=6125 元',w*0.54,h*0.13,{size:14,color:T.danger,weight:'600',align:'center'}); D.label('降价 x（元）',(x0+x1)/2,y0+48,{size:13,color:T.muted,align:'center'}); D.label('日利润 P（元）',x0-56,(y0+y1)/2,{size:13,color:T.muted,align:'center'}); D.pill('x = '+x.toFixed(1)+' 元',w*0.20,h*0.10,{size:13,color:T.ink}); D.pill('P = '+P.toFixed(0)+' 元',w*0.43,h*0.10,{size:13,color:T.ink});"
+  },
+  "questionMeta": {
+    "givens": [
+      "进价 40 元/件",
+      "售价 60 元时日销 300 件",
+      "每降 1 元多卖 20 件"
+    ],
+    "ask": "降价多少元时每天总利润最大？最大利润是多少？",
+    "stripPrefix": "给初三讲讲这题：",
+    "rawText": "某商场销售一批衬衫，进价 40 元，售价 60 元时每天可卖 300 件。调查发现，售价每降价 1 元，每天可多卖 20 件。请问降价多少元时，每天获得的总利润最大？最大利润是多少？"
+  }
+}

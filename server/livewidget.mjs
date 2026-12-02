@@ -1,0 +1,435 @@
+/**
+ * LiveWidget 服务端：契约校验 + 确定性自愈 + DeepSeek 调用。
+ * 同一份逻辑被 Vite 中间件（本地开发）与 api/generate.js（Vercel）复用。
+ *
+ * 安全约定：DEEPSEEK_API_KEY 只在此文件读取，永不下发到浏览器。
+ */
+import { readFileSync, existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { validateWidget } from '../../livewidget-pedagogy-skill/scripts/contract.mjs';
+
+const DEFAULTS = {
+  baseUrl: 'https://api.deepseek.com',
+  model: 'deepseek-flash',
+};
+
+/* ────────────────────────── 环境变量 ────────────────────────── */
+
+/** 每次请求都重新读 .env.local，改完不用重启 dev server */
+export function readDotEnv(root) {
+  const file = join(root, '.env.local');
+  if (!existsSync(file)) return {};
+  const out = {};
+  for (const raw of readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const m = line.match(/^([A-Za-z0-9_]+)\s*=\s*(.*)$/);
+    if (!m) continue;
+    out[m[1]] = m[2].trim().replace(/^['"]|['"]$/g, '');
+  }
+  return out;
+}
+
+function resolveConfig(env) {
+  return {
+    apiKey: env.DEEPSEEK_API_KEY || '',
+    baseUrl: (env.DEEPSEEK_BASE_URL || DEFAULTS.baseUrl).replace(/\/$/, ''),
+    model: env.DEEPSEEK_MODEL || DEFAULTS.model,
+  };
+}
+
+/* ────────────────────── 确定性修复（不猜语义） ────────────────────── */
+
+function deref(schema, root) {
+  let s = schema;
+  let guard = 0;
+  while (s && s.$ref && guard < 10) {
+    const path = s.$ref.replace(/^#\//, '').split('/');
+    let node = root;
+    for (const p of path) node = node?.[p];
+    s = node;
+    guard += 1;
+  }
+  return s;
+}
+
+/** 在 oneOf 中挑出最贴合当前数据的那个分支（按 kind 常量 + 字段重合度打分） */
+function pickOneOf(input, s, root) {
+  const branches = (s.oneOf || []).map((b) => deref(b, root)).filter(Boolean);
+  let best = null;
+  let bestScore = -1;
+  for (const b of branches) {
+    let score = 0;
+    const kindSchema = b.properties && b.properties.kind;
+    if (kindSchema && input && typeof input.kind === 'string') {
+      const consts = kindSchema.const !== undefined ? [kindSchema.const] : kindSchema.enum || [];
+      if (consts.includes(input.kind)) score += 100;
+    }
+    for (const k of Object.keys(input || {})) if (b.properties && b.properties[k]) score += 1;
+    if (b.required) score += b.required.filter((r) => input && r in input).length * 2;
+    if (score > bestScore) {
+      bestScore = score;
+      best = b;
+    }
+  }
+  return best;
+}
+
+const cpLen = (s) => [...String(s)].length;
+const cut = (s, n) => [...String(s)].slice(0, n).join('');
+
+/**
+ * 只做「删多余 / 截超长 / 夹数值 / 裁超量」这类可证明等价目标结构的修复，
+ * 绝不臆造内容（枚举错误、缺失必填项一律留给模型重试）。
+ */
+export function repairDoc(input, schema, root = schema, repairs = [], path = '$') {
+  let s = deref(schema, root);
+  if (s === undefined || s === true) return input;
+  if (input === null || input === undefined) return input;
+
+  // 联合类型：先选分支，再按分支修复
+  if (s.oneOf || s.anyOf) {
+    const branch = pickOneOf(input, s, root);
+    if (branch) return repairDoc(input, branch, root, repairs, path);
+    return input;
+  }
+
+  // 对象
+  if (s.type === 'object' && typeof input === 'object' && !Array.isArray(input)) {
+    const out = {};
+    const props = s.properties || {};
+    for (const [k, v] of Object.entries(input)) {
+      if (!props[k] && s.additionalProperties === false) {
+        repairs.push(`${path}.${k} 多余字段，已删除`);
+        continue;
+      }
+      out[k] = props[k] ? repairDoc(v, props[k], root, repairs, `${path}.${k}`) : v;
+    }
+    return out;
+  }
+
+  // 数组
+  if (Array.isArray(input)) {
+    let arr = input;
+    if (s.maxItems !== undefined && arr.length > s.maxItems) {
+      repairs.push(`${path} 有 ${arr.length} 项，超出上限 ${s.maxItems}，已截断`);
+      arr = arr.slice(0, s.maxItems);
+    }
+    if (s.items) arr = arr.map((v, i) => repairDoc(v, s.items, root, repairs, `${path}[${i}]`));
+    return arr;
+  }
+
+  // 字符串
+  if (typeof input === 'string') {
+    let str = input;
+    if (s.maxLength !== undefined && cpLen(str) > s.maxLength) {
+      repairs.push(`${path} 长度 ${cpLen(str)} 超出 ${s.maxLength}，已截断`);
+      str = cut(str, s.maxLength);
+    }
+    if (s.enum && !s.enum.includes(str)) {
+      repairs.push(`${path} 取值 "${str}" 不在枚举内（需模型重试）`);
+    }
+    return str;
+  }
+
+  // 数值
+  if (typeof input === 'number') {
+    let n = input;
+    if (s.minimum !== undefined && n < s.minimum) {
+      repairs.push(`${path} ${n} 低于最小值 ${s.minimum}`);
+      n = s.minimum;
+    }
+    if (s.maximum !== undefined && n > s.maximum) {
+      repairs.push(`${path} ${n} 高于最大值 ${s.maximum}`);
+      n = s.maximum;
+    }
+    return n;
+  }
+
+  return input;
+}
+
+/** 校验 + 修复 + 复检 */
+export function validateAndRepair(widget, schema) {
+  const repairs = [];
+  let doc = widget;
+  try {
+    doc = repairDoc(widget, schema, schema, repairs);
+  } catch (e) {
+    repairs.push(`修复过程异常：${e.message}`);
+  }
+  const check = validateWidget(schema, doc);
+  return {
+    ok: check.ok,
+    widget: doc,
+    repairs,
+    errors: [...check.errors, ...check.semantic],
+  };
+}
+
+/* ────────────────────────── Skill 读取 ────────────────────────── */
+
+export function readSkill(skillDir) {
+  return {
+    skill: readFileSync(join(skillDir, 'SKILL.md'), 'utf8'),
+    schema: JSON.parse(readFileSync(join(skillDir, 'schema.json'), 'utf8')),
+  };
+}
+
+/* ────────────────────────── DeepSeek ────────────────────────── */
+
+function buildMessages({ skill, schema, prompt, current, feedback }) {
+  const system = [
+    skill,
+    '',
+    '## 机器可读契约（必须严格满足，字段一个都不能多）',
+    '```json',
+    JSON.stringify(schema),
+    '```',
+    '',
+    '只输出一个 JSON 对象，不要解释、不要 Markdown 代码块。',
+  ].join('\n');
+
+  const userLines = [`教师需求：${prompt}`];
+  if (current) {
+    userLines.push('', '在下面这份现有教具上做微调（保持结构合法）：', JSON.stringify(current));
+  }
+  if (feedback) {
+    userLines.push('', '上一次输出未通过契约校验，错误如下，请只输出修正后的完整 JSON：', feedback);
+  }
+  return [
+    { role: 'system', content: system },
+    { role: 'user', content: userLines.join('\n') },
+  ];
+}
+
+async function callModel({ apiKey, baseUrl, model, messages }) {
+  // reasoning_tokens 计入 completion_tokens：8k 对复杂图表会只出推理不出正文，
+  // 先用 16k，若上游拒绝（部分模型上限 8k）自动回落到 8k。
+  const send = (maxTokens, signal) =>
+    fetch(`${baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model,
+        temperature: 0.4,
+        max_tokens: maxTokens,
+        response_format: { type: 'json_object' },
+        messages,
+      }),
+      signal: signal || AbortSignal.timeout(120000),
+    });
+
+  const t0 = Date.now();
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(new Error('MODEL_TIMEOUT')), 45000);
+  let res;
+  try {
+    res = await send(16384, ac.signal);
+    if (res.status === 400) {
+      const probe = await res.clone().text();
+      if (/max_tokens|too\s*large|invalid/i.test(probe)) res = await send(8192, ac.signal);
+    }
+  } catch (e) {
+    clearTimeout(timer);
+    throw Object.assign(new Error(e?.name === 'AbortError' || /MODEL_TIMEOUT/.test(String(e?.message)) ? '模型请求超时（45s 硬超时已中断）' : `请求失败：${e.message}`), {
+      code: 'TIMEOUT',
+      ms: Date.now() - t0,
+    });
+  }
+  clearTimeout(timer);
+  const text = await res.text();
+  if (!res.ok) {
+    const err = new Error(`DeepSeek ${res.status}: ${text.slice(0, 200)}`);
+    err.status = res.status;
+    err.body = text.slice(0, 400);
+    throw err;
+  }
+  const data = JSON.parse(text);
+  const content = data?.choices?.[0]?.message?.content ?? '';
+  let cleaned = content
+    .trim()
+    .replace(/^```(?:json)?/i, '')
+    .replace(/```\s*$/i, '')
+    .trim();
+  // 兜底：模型偶尔返回「好的，以下是 JSON：{...}」这类包裹，取最外层对象
+  if (cleaned && !cleaned.startsWith('{')) {
+    const s0 = cleaned.indexOf('{');
+    const e0 = cleaned.lastIndexOf('}');
+    if (s0 >= 0 && e0 > s0) cleaned = cleaned.slice(s0, e0 + 1);
+  }
+  return { raw: cleaned, usage: data?.usage || null, ms: Date.now() - t0, finishReason: data?.choices?.[0]?.finish_reason || null };
+}
+
+/* ────────────────────────── 主处理 ────────────────────────── */
+
+export function send(res, status, payload) {
+  const body = JSON.stringify(payload);
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.end(body);
+}
+
+async function readBody(req) {
+  if (req.body) return req.body; // Vercel 已解析
+  const chunks = [];
+  for await (const c of req) chunks.push(c);
+  const raw = Buffer.concat(chunks).toString('utf8');
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return { __parseError: true };
+  }
+}
+
+export async function handleGenerate({ req, res, env, root }) {
+  if (req.method === 'OPTIONS') return send(res, 204, {});
+  if (req.method !== 'POST') return send(res, 405, { ok: false, code: 'METHOD', message: '只接受 POST' });
+
+  const cfg = resolveConfig(env);
+  const envPath = join(root, '.env.local');
+
+  const body = await readBody(req);
+  if (body.__parseError) return send(res, 400, { ok: false, code: 'BAD_JSON', message: '请求体不是合法 JSON' });
+
+  const prompt = String(body.prompt || '').trim();
+  if (!prompt) return send(res, 400, { ok: false, code: 'EMPTY_PROMPT', message: '请先写一句教学需求' });
+
+  if (!cfg.apiKey) {
+    return send(res, 400, {
+      ok: false,
+      code: 'NO_KEY',
+      message: `未配置 DeepSeek API Key。请在 ${envPath} 填写 DEEPSEEK_API_KEY=sk-... 后重试（保存即生效，无需重启）。`,
+      envPath,
+      envKeys: ['DEEPSEEK_API_KEY', 'DEEPSEEK_BASE_URL（可选）', 'DEEPSEEK_MODEL（可选）'],
+    });
+  }
+
+  let skill;
+  let schema;
+  try {
+    ({ skill, schema } = readSkill(resolve(root, '..', 'livewidget-pedagogy-skill')));
+  } catch (e) {
+    return send(res, 500, { ok: false, code: 'SKILL_MISSING', message: `读取 Skill 失败：${e.message}` });
+  }
+
+  // 服务端预编译：把跑不起来的脚本挡在模型侧，决不交给前端
+  const precompileScripts = (w) => {
+    if (!w || !w.data || w.data.kind !== 'programmable') return [];
+    const errs = [];
+    for (const [field, argNames] of [['drawScript', ['ctx', 'api']], ['telemetryScript', ['params']]]) {
+      const src = w.data[field];
+      if (!src) continue;
+      try {
+        // eslint-disable-next-line no-new-func
+        new Function(...argNames, '"use strict";\n' + src);
+      } catch (e) {
+        errs.push({ path: `data.${field}`, message: `语法错误：${e.message}` });
+      }
+    }
+    return errs;
+  };
+
+  const attempts = [];
+  let feedback = '';
+  const chain0 = Date.now();
+
+  for (let i = 0; i < 2; i += 1) {
+    if (Date.now() - chain0 > 80000) {
+      attempts.push({ attempt: i + 1, ok: false, reason: 'CHAIN_TIMEOUT', hint: '整条链路超过 80s，已中止' });
+      return send(res, 504, { ok: false, code: 'TIMEOUT', message: '生成超时（链路 80s 上限），请简化需求后重试', attempts });
+    }
+    try {
+      const { raw, usage, ms, finishReason } = await callModel({
+        ...cfg,
+        messages: buildMessages({ skill, schema, prompt, current: body.current, feedback }),
+      });
+
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        const empty = !raw || raw.trim().length < 2;
+        feedback = empty
+          ? '上一次返回的是空内容（推理耗尽输出额度）。请直接输出完整 JSON，不要在正文里做长篇推理，也不要输出任何解释性文字。'
+          : `输出不是合法 JSON：${raw.slice(0, 200)}`;
+        attempts.push({
+          attempt: i + 1,
+          ms,
+          finishReason,
+          usage,
+          ok: false,
+          reason: empty ? 'EMPTY_OUTPUT' : 'BAD_JSON',
+          sample: raw.slice(0, 200) || '(empty)',
+          hint: empty ? 'reasoning 占满 max_tokens，正文为空；已提高上限并重试' : 'JSON 结构不合法',
+        });
+        continue;
+      }
+
+      const result = validateAndRepair(parsed, schema);
+      if (result.ok) {
+        const pre = precompileScripts(result.widget);
+        if (pre.length) {
+          attempts.push({ attempt: i + 1, ok: false, reason: 'PRECOMPILE', errors: pre, usage });
+          feedback = pre.map((e) => `- ${e.path}: ${e.message}`).join('\n');
+          continue;
+        }
+      }
+      attempts.push({
+        attempt: i + 1,
+        ms,
+        finishReason,
+        usage,
+        ok: result.ok,
+        repairs: result.repairs,
+        errors: result.ok ? [] : result.errors.slice(0, 8),
+        usage,
+      });
+
+      if (result.ok) {
+        // 原文保真：直接取用户本次输入，剥掉口语前缀后挂到 questionMeta.rawText
+        const qm = result.widget && result.widget.questionMeta;
+        if (qm && typeof qm === 'object') {
+          const pre = (qm.stripPrefix || '').trim();
+          let raw = prompt;
+          if (pre && raw.startsWith(pre)) raw = raw.slice(pre.length).trim();
+          qm.rawText = raw.replace(/^[:：\s]+/, '');
+        }
+        return send(res, 200, {
+          ok: true,
+          widget: result.widget,
+          repairs: result.repairs,
+          attempts,
+          model: cfg.model,
+          usage,
+        });
+      }
+      feedback = result.errors
+        .slice(0, 8)
+        .map((e) => `- ${e.path}: ${e.message}`)
+        .join('\n');
+    } catch (e) {
+      attempts.push({ attempt: i + 1, ok: false, reason: 'UPSTREAM', message: e.message });
+      return send(res, 502, {
+        ok: false,
+        code: e.status === 401 ? 'BAD_KEY' : 'UPSTREAM',
+        message:
+          e.status === 401
+            ? 'DeepSeek 拒绝了这枚 API Key（401），请检查 .env.local 里的 DEEPSEEK_API_KEY。'
+            : `调用 DeepSeek 失败：${e.message}`,
+        attempts,
+        envPath,
+      });
+    }
+  }
+
+  return send(res, 422, {
+    ok: false,
+    code: 'CONTRACT_FAIL',
+    message: '模型两次输出都未通过契约校验，已拒绝渲染（宁可不显示，也不出错乱的画面）。',
+    errors: attempts[attempts.length - 1]?.errors || [],
+    attempts,
+  });
+}

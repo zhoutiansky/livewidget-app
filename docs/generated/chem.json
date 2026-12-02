@@ -1,0 +1,98 @@
+{
+  "schemaVersion": "1.0",
+  "template": "AnatomyBlockStage",
+  "meta": {
+    "title": "氧化还原方程式拆解",
+    "subject": "化学",
+    "accent": "sage",
+    "grade": "高中"
+  },
+  "pedagogy": {
+    "keyPoint": "氧化剂Mn得电子被还原，还原剂Cl失电子被氧化，得失电子总数相等。",
+    "misconceptions": [
+      "认为HCl中16个Cl全部被氧化成Cl₂",
+      "把KCl也算作还原产物",
+      "以为氧化剂得电子后化合价升高"
+    ],
+    "variables": [
+      "Mn的化合价变化",
+      "Cl的化合价变化",
+      "电子转移总数"
+    ]
+  },
+  "caption": {
+    "text": "Mn:+7→+2共得10e⁻，10个Cl由−1→0共失10e⁻，得失相等故配平成立。",
+    "tone": "insight"
+  },
+  "data": {
+    "kind": "syntax",
+    "mode": "formula",
+    "sentence": "2KMnO₄ + 16HCl(浓) = 2KCl + 2MnCl₂ + 5Cl₂↑ + 8H₂O",
+    "blocks": [
+      {
+        "id": "b1",
+        "text": "2KMnO₄",
+        "role": "氧化剂",
+        "main": true,
+        "note": "Mn：+7→+2，每个得5e⁻，2个共得10e⁻"
+      },
+      {
+        "id": "b2",
+        "text": "16HCl(浓)",
+        "role": "还原剂",
+        "main": true,
+        "note": "Cl：−1→0，只有10个Cl失电子，其余成盐"
+      },
+      {
+        "id": "b3",
+        "text": "2KCl",
+        "role": "非变价产物",
+        "main": false,
+        "note": "K⁺与Cl⁻直接成盐，不参与电子转移"
+      },
+      {
+        "id": "b4",
+        "text": "2MnCl₂",
+        "role": "还原产物",
+        "main": true,
+        "note": "Mn：+7→+2，降5价，2个共得10e⁻",
+        "linkTo": "b1",
+        "linkLabel": "得e⁻生成"
+      },
+      {
+        "id": "b5",
+        "text": "5Cl₂↑",
+        "role": "氧化产物",
+        "main": true,
+        "note": "Cl：−1→0，升1价，10个Cl共失10e⁻",
+        "linkTo": "b2",
+        "linkLabel": "失e⁻生成"
+      },
+      {
+        "id": "b6",
+        "text": "8H₂O",
+        "role": "产物",
+        "main": false,
+        "note": "H⁺与KMnO₄中的O结合，配平后为8个"
+      }
+    ],
+    "roles": [
+      {
+        "id": "ox",
+        "label": "氧化剂"
+      },
+      {
+        "id": "red",
+        "label": "还原剂"
+      },
+      {
+        "id": "op",
+        "label": "氧化产物"
+      },
+      {
+        "id": "rp",
+        "label": "还原产物"
+      }
+    ]
+  }
+}

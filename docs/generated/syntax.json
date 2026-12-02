@@ -1,0 +1,95 @@
+{
+  "schemaVersion": "1.0",
+  "template": "AnatomyBlockStage",
+  "meta": {
+    "title": "长难句成分拆解",
+    "subject": "英语",
+    "accent": "inkTeal",
+    "grade": "高中"
+  },
+  "pedagogy": {
+    "keyPoint": "先剥离定语从句，主句只剩主语、谓语和地点状语。",
+    "misconceptions": [
+      "把 who 引导的从句当成主句谓语",
+      "以为 works 后面必须接宾语",
+      "把 in this school 当成宾语"
+    ],
+    "variables": [
+      "句子块切分",
+      "主干层级",
+      "修饰连线"
+    ]
+  },
+  "caption": {
+    "text": "主干是 The teacher works，who 从句修饰 teacher，本句无宾语。",
+    "tone": "insight"
+  },
+  "data": {
+    "kind": "syntax",
+    "sentence": "The teacher who inspired me to love physics works in this school",
+    "mode": "sentence",
+    "blocks": [
+      {
+        "id": "b1",
+        "text": "The teacher",
+        "role": "主语",
+        "main": true,
+        "note": "主句主语，中心词是 teacher"
+      },
+      {
+        "id": "b2",
+        "text": "who inspired me",
+        "role": "定语从句",
+        "main": false,
+        "linkTo": "b1",
+        "linkLabel": "修饰",
+        "note": "修饰先行词 the teacher，who 在从句中作主语"
+      },
+      {
+        "id": "b3",
+        "text": "to love physics",
+        "role": "宾补",
+        "main": false,
+        "linkTo": "b2",
+        "linkLabel": "宾补",
+        "note": "从句内部的不定式，作 inspire 的宾补"
+      },
+      {
+        "id": "b4",
+        "text": "works",
+        "role": "谓语",
+        "main": true,
+        "note": "主句谓语，第三人称单数；本句无宾语"
+      },
+      {
+        "id": "b5",
+        "text": "in this school",
+        "role": "地点状语",
+        "main": true,
+        "note": "说明工作地点，是地点状语，不是宾语"
+      }
+    ],
+    "roles": [
+      {
+        "id": "s",
+        "label": "主语"
+      },
+      {
+        "id": "cl",
+        "label": "定语从句"
+      },
+      {
+        "id": "oc",
+        "label": "宾补"
+      },
+      {
+        "id": "v",
+        "label": "谓语"
+      },
+      {
+        "id": "a",
+        "label": "地点状语"
+      }
+    ]
+  }
+}

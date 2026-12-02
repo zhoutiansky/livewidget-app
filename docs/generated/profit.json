@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "1.0",
+  "template": "InteractiveCanvasStage",
+  "meta": {
+    "title": "降价促销利润最大",
+    "subject": "数学",
+    "accent": "indigo",
+    "grade": "高中"
+  },
+  "pedagogy": {
+    "keyPoint": "总利润是降价额的二次函数，顶点处取得最大值 6125 元。",
+    "misconceptions": [
+      "降价越多，销量越大，利润必然越高",
+      "只比较销量，忽略单件利润在减少",
+      "把初始销量 300 件当作降价后的销量"
+    ],
+    "variables": [
+      "降价 x（元）"
+    ]
+  },
+  "caption": {
+    "text": "降价 2.5 元时，单件利润 17.5 元、销量 350 件，总利润最大 6125 元。",
+    "tone": "insight"
+  },
+  "data": {
+    "kind": "programmable",
+    "formula": "P = (20 - x)(300 + 20x)",
+    "formulaNote": "单件利润×销量",
+    "controls": [
+      {
+        "id": "x",
+        "key": "x",
+        "type": "slider",
+        "label": "降价 x",
+        "min": 0,
+        "max": 8,
+        "step": 0.1,
+        "default": 0,
+        "unit": "元"
+      }
+    ],
+    "telemetryScript": "const x=params.x; const P=(20-x)*(300+20*x); const q=300+20*x; const unit=20-x; return {values:[{label:'总利润 P',value:P.toFixed(0),unit:'元'},{label:'销量',value:q.toFixed(0),unit:'件'},{label:'单件利润',value:unit.toFixed(1),unit:'元'}],formula:'P = (20 - x)(300 + 20x)',note:Math.abs(x-2.5)<0.05?'已达顶点：最大利润 6125 元':'顶点在 x = 2.5 元处',warn:x>7.5};",
+    "drawScript": "const {width:w,height:h,params:p,theme:T,draw:D}=api; const x0=2.5, pmax=6125, x=p.x; const f=t=>(20-t)*(300+20*t); const left=Math.max(88,w*0.14), right=w-86, top=Math.max(72,h*0.14), bottom=h*0.78; const sx=t=>left+(t/8)*(right-left); const sy=v=>bottom-((v-5400)/920)*(bottom-top); [6000,6125].forEach(v=>{const y=sy(v); D.dashedLine(left,y,right,y,{stroke:T.muted,opacity:0.28,dashed:[6,6]}); D.label(String(v),left-12,y,{size:12,color:T.muted,align:'right'});}); D.arrow(left,bottom,right,bottom,{stroke:T.ink,head:10}); D.arrow(left,bottom,left,top,{stroke:T.ink,head:10}); D.label('降价 x（元）',right-4,bottom+30,{size:14,color:T.muted,align:'right'}); D.label('利润 P（元）',left+8,top-16,{size:14,color:T.muted,align:'left'}); [0,2.5,5,8].forEach(t=>{const xx=sx(t); D.line(xx,bottom,xx,bottom+6,{stroke:T.muted,width:1}); D.label(t===2.5?'2.5':String(t),xx,bottom+22,{size:12,color:T.muted,align:'center'});}); const pts=[]; for(let i=0;i<=120;i++){const t=8*i/120; pts.push({x:sx(t),y:sy(f(t))});} D.curve(pts,{stroke:T.accent,width:2.8}); const vx=sx(x0), vy=sy(pmax); D.circle(vx,vy,7,{fill:T.accent,stroke:T.bg,width:2}); D.callout('顶点 2.5 元 · 6125 元',vx,vy-54,{toX:vx,toY:vy}); const cx=sx(x), cy=sy(f(x)), below=cy<bottom-86; D.dashedLine(cx,cy,cx,bottom,{stroke:T.accent,opacity:0.55,dashed:[5,5]}); D.circle(cx,cy,8,{fill:T.danger,stroke:T.bg,width:2}); D.callout('当前 P = '+f(x).toFixed(0)+' 元',cx,below?cy+46:cy-46,{toX:cx,toY:cy}); D.label('x = '+x.toFixed(1)+' 元',cx,bottom+46,{size:13,color:T.danger,align:'center'});"
+  }
+}

@@ -1,0 +1,553 @@
+#!/usr/bin/env node
+/**
+ * LiveWidget 永久回归验收（Edge + CDP）
+ *
+ *   npm run qa
+ *
+ * 覆盖：
+ *  1) 往返切页压力路径（苏轼→折射→细胞→单位圆→苏轼）
+ *  2) 切回后的曲线硬几何断言（左右各留 ≥8px）
+ *  3) 深浅色往返复测
+ *  4) 生物页：双细胞间距 / 按钮矩阵一致性 / 禁用态 / 选中回退
+ *  5) 批注：工具条 / 穿透 / 清空 / 撤销
+ *  6) 批注落点 **像素级命中**：1920×1080(1x)、1280×720、1920×1080@1.5dpr 各跑一遍，
+ *     并验证窗口缩放后旧笔迹仍贴合原位置
+ *
+ * 任一断言不通过 → 打印全部失败项并以退出码 1 结束。
+ */
+import { readFileSync, existsSync } from 'node:fs';
+import { connect, openPage, goto, screenshot, evaluate, click, drag } from './cdp.mjs';
+import { HEALTH_EXPR, checkHealth } from './lib/layout-health.mjs';
+
+const BASE = process.env.LW_BASE || 'http://127.0.0.1:5180/';
+const SHOTS = 'D:/agent工作区/livewidget-sandbox/docs/screenshots';
+
+const failures = [];
+const logs = [];
+const consoleIssues = [];
+const assert = (cond, msg, detail) => {
+  logs.push({ ok: !!cond, msg, detail });
+  if (!cond) failures.push(`${msg}${detail !== undefined ? ` — ${JSON.stringify(detail)}` : ''}`);
+};
+
+const cdp = await connect();
+cdp.on('Runtime.exceptionThrown', (p) => consoleIssues.push('exception: ' + (p?.exceptionDetails?.text || '')));
+cdp.on('Runtime.consoleAPICalled', (p) => {
+  if (p.type === 'error' || p.type === 'warning') {
+    consoleIssues.push(p.type + ': ' + (p.args || []).map((a) => a.value ?? a.description ?? '').join(' '));
+  }
+});
+
+const page = await openPage(cdp);
+const J = async (expr, p = page) => JSON.parse(await evaluate(p, expr));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function waitTitle(text, p = page, timeout = 8000) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    const t = await evaluate(p, `document.querySelector('h1') ? document.querySelector('h1').textContent.trim() : ''`);
+    if (t === text) return true;
+    await sleep(120);
+  }
+  return false;
+}
+
+const centerOf = async (selector, p = page) =>
+  J(
+    `(() => {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      if (!el) return 'null';
+      const r = el.getBoundingClientRect();
+      return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+    })()`,
+    p,
+  );
+
+async function clickAt(selector, p = page) {
+  const pos = await centerOf(selector, p);
+  if (!pos) throw new Error(`找不到元素：${selector}`);
+  await click(p, pos.x, pos.y);
+}
+
+async function clickByText(text, { nth = 0 } = {}) {
+  const pos = await J(`(() => {
+    const els = [...document.querySelectorAll('button')].filter((b) => b.textContent.includes(${JSON.stringify(text)}));
+    const el = els[${nth}];
+    if (!el) return 'null';
+    const r = el.getBoundingClientRect();
+    return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+  })()`);
+  if (!pos) throw new Error(`找不到按钮：${text}`);
+  await click(page, pos.x, pos.y);
+}
+
+async function switchPreset(title) {
+  const opened = await J(`(() => {
+    const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes(' · '));
+    if (!b) return 'null';
+    const r = b.getBoundingClientRect();
+    return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+  })()`);
+  if (!opened) throw new Error('找不到预设胶囊');
+  await click(page, opened.x, opened.y);
+  await sleep(320);
+  await clickByText(title);
+  if (!(await waitTitle(title))) throw new Error(`切换模板失败：${title}`);
+  await sleep(280);
+}
+
+const globalScroll = () =>
+  J(`JSON.stringify({ sh: document.documentElement.scrollHeight, sw: document.documentElement.scrollWidth, ih: innerHeight, iw: innerWidth })`);
+
+/* ══════════ 1. 往返切页压力路径 ══════════ */
+await goto(page, BASE, 1200);
+await waitTitle('苏轼行迹与情绪图谱');
+for (const title of ['光的折射与全反射', '真核细胞交互解剖台', '单位圆与三角函数', '苏轼行迹与情绪图谱']) {
+  await switchPreset(title);
+}
+assert(true, '往返切页路径完整（4 次切换后回到苏轼页）');
+
+/* ══════════ 2. 切回苏轼页后的硬几何断言 ══════════ */
+async function curveGeometry() {
+  return J(`(() => {
+    const c = document.querySelector('[data-curve]');
+    const cb = c.getBoundingClientRect();
+    const labels = [...document.querySelectorAll('[data-year]')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { year: el.textContent.trim(), left: +r.left.toFixed(1), right: +r.right.toFixed(1) };
+    });
+    const dots = [...document.querySelectorAll('[aria-label^="跳到"] > span')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: +r.left.toFixed(1), right: +r.right.toFixed(1) };
+    });
+    const inside = (r) => r.left >= cb.left + 8 - 0.5 && r.right <= cb.right - 8 + 0.5;
+    return JSON.stringify({
+      container: { left: +cb.left.toFixed(1), right: +cb.right.toFixed(1) },
+      labels, dots,
+      labelsOk: labels.every(inside),
+      dotsOk: dots.every(inside),
+      count: labels.length,
+      years: labels.map((l) => l.year)
+    });
+  })()`);
+}
+
+const g1 = await curveGeometry();
+assert(g1.count === 6, '切回苏轼页后 6 个年份标签齐全', g1.years);
+assert(g1.labelsOk, '年份标签全部落在容器内（左右各留 ≥8px）', g1);
+assert(g1.dotsOk, '节点圆点全部落在容器内（左右各留 ≥8px）');
+assert(g1.years.includes('1100'), '末节点 1100 未被截断');
+checkHealth(await evaluate(page, HEALTH_EXPR), assert, 'sushi');
+await screenshot(page, `${SHOTS}/qa-sushi-return.png`);
+
+/* ══════════ 3. 深浅色往返后复测 ══════════ */
+const themeBtn = await centerOf('[aria-label^="切换"]');
+await click(page, themeBtn.x, themeBtn.y);
+await sleep(420);
+assert(await evaluate(page, `!!document.querySelector('[data-theme="board"]')`), '切换到暖黑板深色模式');
+await click(page, themeBtn.x, themeBtn.y);
+await sleep(420);
+assert(await evaluate(page, `!!document.querySelector('[data-theme="paper"]')`), '切回纸感浅色模式');
+const g2 = await curveGeometry();
+assert(g2.labelsOk && g2.dotsOk, '深浅色往返后几何仍然正确', g2);
+
+/* ══════════ 4. 生物页：几何 + 统一按钮矩阵 ══════════ */
+await switchPreset('真核细胞交互解剖台');
+let compareOn = await evaluate(page, `!!document.querySelector('svg[aria-label="植物细胞"]')`);
+if (!compareOn) {
+  await clickByText('对比模式');
+  await sleep(520);
+  compareOn = await evaluate(page, `!!document.querySelector('svg[aria-label="植物细胞"]')`);
+}
+assert(compareOn, '已进入对比模式（双细胞视口存在）');
+
+const compare = await J(`(() => {
+  const a = document.querySelector('svg[aria-label="动物细胞"] > g').getBoundingClientRect();
+  const b = document.querySelector('svg[aria-label="植物细胞"] > g').getBoundingClientRect();
+  return JSON.stringify({ gap: +(b.left - a.right).toFixed(1) });
+})()`);
+assert(compare.gap >= 32, '对比模式两细胞间距 ≥ 32px', compare);
+
+const matrix = await J(`(() => {
+  const btns = [...document.querySelectorAll('aside button')];
+  return JSON.stringify(btns.map((b) => {
+    const cs = getComputedStyle(b);
+    const dots = b.querySelector('span[aria-hidden="true"]');
+    return {
+      name: b.textContent.trim(),
+      bg: cs.backgroundColor,
+      borderStyle: cs.borderTopStyle,
+      borderColor: cs.borderTopColor,
+      borderWidth: cs.borderTopWidth,
+      selected: b.getAttribute('aria-pressed') === 'true',
+      disabled: b.disabled,
+      dotCount: dots ? dots.children.length : 0,
+      hasBadge: b.textContent.includes('仅植物')
+    };
+  }));
+})()`);
+assert(matrix.length === 8, '结构按钮共 8 个', matrix.length);
+const unselected = matrix.filter((b) => !b.selected);
+const bgs = [...new Set(unselected.map((b) => b.bg))];
+const borders = [...new Set(unselected.map((b) => `${b.borderStyle}|${b.borderColor}|${b.borderWidth}`))];
+assert(unselected.length === 7, '未选中项 7 个', unselected.length);
+assert(bgs.length === 1, '未选中按钮底色完全一致', bgs);
+assert(borders.length === 1, '未选中按钮描边完全一致', borders);
+assert(unselected[0].borderStyle === 'solid', '描边为实线（虚线已移除）', unselected[0].borderStyle);
+assert(matrix.every((b) => !b.hasBadge), '已移除「仅植物」角标');
+assert(matrix.every((b) => b.dotCount === 2), '每个按钮都常驻前置双微点');
+assert(matrix.find((b) => b.selected).dotCount === 2, '选中项同样保留前置微点');
+checkHealth(await evaluate(page, HEALTH_EXPR), assert, 'cell');
+await screenshot(page, `${SHOTS}/qa-cell-matrix.png`);
+
+await clickByText('细胞壁');
+await sleep(420);
+assert((await evaluate(page, `document.querySelector('[data-structure-name]').textContent.trim()`)) === '细胞壁', '植物模式下可选中细胞壁');
+
+await clickByText('动物细胞');
+await sleep(620);
+const animal = await J(`(() => {
+  const btns = [...document.querySelectorAll('aside button')];
+  const last3 = btns.slice(-3).map((b) => ({ name: b.textContent.trim(), disabled: b.disabled, cursor: getComputedStyle(b).cursor }));
+  return JSON.stringify({
+    last3,
+    current: document.querySelector('[data-structure-name]').textContent.trim(),
+    plantGone: !document.querySelector('svg[aria-label="植物细胞"]'),
+    allDisabled: last3.every((b) => b.disabled),
+    anyEnabled: btns.slice(0, 5).some((b) => b.disabled)
+  });
+})()`);
+assert(animal.plantGone, '已切到动物细胞单物种模式');
+assert(animal.allDisabled, '后 3 项全部 disabled', animal.last3);
+assert(!animal.anyEnabled, '前 5 项仍可点击');
+assert(animal.last3.every((b) => b.cursor === 'not-allowed'), '禁用项 cursor: not-allowed');
+assert(animal.current === '细胞膜', '选中植物特有结构后切模式 → 自动回退到细胞膜', animal.current);
+
+/* ══════════ 5. 批注行为（当前页） ══════════ */
+await clickAt('[aria-label="批注"]');
+await sleep(460);
+
+const toolbar = await J(`(() => {
+  const t = document.querySelector('[data-annotation-toolbar]');
+  if (!t) return 'null';
+  const r = t.getBoundingClientRect();
+  return JSON.stringify({
+    inks: t.querySelectorAll('[data-ink]').length,
+    undo: !!t.querySelector('[data-tool="undo"]'),
+    clear: !!t.querySelector('[data-tool="clear"]'),
+    done: !!t.querySelector('[data-tool="done"]'),
+    insideViewport: r.top > 0 && r.bottom < innerHeight
+  });
+})()`);
+assert(toolbar, '批注工具条出现');
+assert(toolbar && toolbar.inks === 3, '工具条提供 3 个笔色');
+assert(toolbar && toolbar.undo && toolbar.clear && toolbar.done, '工具条包含撤销/清空/完成');
+assert(toolbar && toolbar.insideViewport, '工具条完整落在视口内');
+
+const canvasInfo = (p = page) =>
+  J(
+    `(() => {
+      const c = document.querySelector('[data-annotation-canvas]');
+      if (!c) return 'null';
+      const rect = c.getBoundingClientRect();
+      const ctx = c.getContext('2d');
+      const d = ctx.getImageData(0, 0, c.width, c.height).data;
+      let ink = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 0) ink += 1;
+      return JSON.stringify({
+        w: c.width, h: c.height, ink,
+        rectW: +rect.width.toFixed(1), rectH: +rect.height.toFixed(1),
+        dpr: +(window.devicePixelRatio || 1).toFixed(2),
+        backingMatchesRect: c.width === Math.round(rect.width * (window.devicePixelRatio || 1)),
+        pointerEvents: getComputedStyle(c).pointerEvents,
+        touchAction: getComputedStyle(c).touchAction
+      });
+    })()`,
+    p,
+  );
+
+const beforeInk = await canvasInfo();
+assert(beforeInk, '批注层 canvas 存在');
+assert(beforeInk && beforeInk.ink === 0, '初始无笔迹');
+assert(beforeInk && beforeInk.pointerEvents === 'auto', '批注模式下 canvas 捕获指针');
+assert(beforeInk && beforeInk.touchAction === 'none', 'canvas 设置 touch-action: none');
+
+const legacy = await evaluate(page, `document.querySelectorAll('[title^="批注 "]').length`);
+assert(legacy === 0, '旧版落点标注 DOM 已移除', legacy);
+
+await drag(page, { x: 620, y: 300 }, { x: 1180, y: 470 }, 26);
+await sleep(460);
+const afterInk = await canvasInfo();
+assert(afterInk && afterInk.ink > 300, '拖拽后在 canvas 上留下有效像素', afterInk && { ink: afterInk.ink });
+await screenshot(page, `${SHOTS}/qa-annotation.png`);
+
+await clickAt('[data-tool="done"]');
+await sleep(460);
+const afterDone = await canvasInfo();
+assert(afterDone && afterDone.ink >= afterInk.ink * 0.9, '结束批注后笔迹仍然保留');
+assert(afterDone && afterDone.pointerEvents === 'none', '结束批注后 canvas 事件穿透');
+assert(await evaluate(page, `!document.querySelector('[data-annotation-toolbar]')`), '结束批注后工具条收起');
+
+await clickAt('[aria-label="批注"]');
+await sleep(380);
+await clickAt('[data-tool="clear"]');
+await sleep(380);
+assert((await canvasInfo()).ink === 0, '清空笔迹后画布像素归零');
+
+await drag(page, { x: 700, y: 320 }, { x: 900, y: 420 }, 12);
+await sleep(320);
+const one = await canvasInfo();
+await clickAt('[data-tool="undo"]');
+await sleep(340);
+const undone = await canvasInfo();
+assert(one.ink > 0 && undone.ink === 0, '撤销一笔移除最后一笔', { before: one.ink, after: undone.ink });
+await clickAt('[data-tool="done"]');
+await sleep(240);
+
+/* ══════════ 6. 批注落点像素级命中（多缩放） ══════════ */
+
+/** 在指定 viewport/dpr 下画一笔，并采样 M/B/偏移点；返回误差指标 */
+async function hitTest({ label, width, height, dpr = 1, expectLetters = true }) {
+  const p = await openPage(cdp, { width, height, dpr });
+  try {
+    await goto(p, BASE, 1300);
+    const enabled = await evaluate(p, `!!document.querySelector('[data-annotation-canvas]')`);
+    if (!enabled) throw new Error('canvas 未挂载');
+    await clickAt('[aria-label="批注"]', p);
+    await sleep(480);
+
+    const rect = await J(
+      `(() => { const r = document.querySelector('[data-annotation-canvas]').getBoundingClientRect();
+        return JSON.stringify({ left: r.left, top: r.top, w: r.width, h: r.height }); })()`,
+      p,
+    );
+    const inside = (x, y) => x > rect.left + 24 && x < rect.left + rect.w - 24 && y > rect.top + 24 && y < rect.top + rect.h - 24;
+    let A;
+    let B;
+    if (expectLetters && inside(500, 400) && inside(900, 600)) {
+      A = { x: 500, y: 400 };
+      B = { x: 900, y: 600 };
+    } else {
+      A = { x: rect.left + rect.w * 0.26, y: rect.top + rect.h * 0.3 };
+      B = { x: rect.left + rect.w * 0.7, y: rect.top + rect.h * 0.64 };
+    }
+
+    await drag(p, A, B, 30);
+    await sleep(460);
+
+    const probe = await J(
+      `(() => {
+        const c = document.querySelector('[data-annotation-canvas]');
+        const rect = c.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const ctx = c.getContext('2d');
+        const W = c.width, H = c.height;
+        const data = ctx.getImageData(0, 0, W, H).data;
+        const alphaAt = (x, y) => {
+          const xi = Math.round(x), yi = Math.round(y);
+          if (xi < 0 || yi < 0 || xi >= W || yi >= H) return 0;
+          return data[(yi * W + xi) * 4 + 3];
+        };
+        const maxAlpha = (x, y, r) => {
+          let m = 0;
+          for (let dy = -r; dy <= r; dy += 1) for (let dx = -r; dx <= r; dx += 1) m = Math.max(m, alphaAt(x + dx, y + dy));
+          return m;
+        };
+        const toDev = (v) => ({ x: (v.x - rect.left) * dpr, y: (v.y - rect.top) * dpr });
+        const A = toDev(${JSON.stringify(A)});
+        const B = toDev(${JSON.stringify(B)});
+        const M = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
+        const dx = B.x - A.x, dy = B.y - A.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len, ny = dx / len;
+
+        let sw = 0, st = 0;
+        for (let t = -12; t <= 12; t += 1) {
+          const a = maxAlpha(M.x + nx * t, M.y + ny * t, 1);
+          if (a > 100) { sw += a; st += a * t; }
+        }
+        const offsetDev = sw ? st / sw : null;
+        const offPt = { x: M.x + nx * 60 * dpr, y: M.y + ny * 60 * dpr };
+
+        return JSON.stringify({
+          dpr: +dpr.toFixed(2),
+          rect: { left: +rect.left.toFixed(1), top: +rect.top.toFixed(1), w: +rect.width.toFixed(1), h: +rect.height.toFixed(1) },
+          backing: { w: W, h: H },
+          backingMatchesRect: W === Math.round(rect.width * dpr) && H === Math.round(rect.height * dpr),
+          A, B, M,
+          alphaM: maxAlpha(M.x, M.y, 4),
+          alphaB: maxAlpha(B.x, B.y, 4),
+          alphaA: maxAlpha(A.x, A.y, 4),
+          alphaOff: maxAlpha(offPt.x, offPt.y, 1),
+          offsetDev,
+          offsetCss: offsetDev === null ? null : +(offsetDev / dpr).toFixed(2)
+        });
+      })()`,
+      p,
+    );
+
+    const tag = `${label}`;
+    assert(probe.backingMatchesRect, `[${tag}] 后备缓冲区 = 可视尺寸 × dpr`, { backing: probe.backing, rect: probe.rect, dpr: probe.dpr });
+    assert(probe.alphaM > 100, `[${tag}] 中点 M 命中笔迹（alpha>100）`, { alpha: probe.alphaM });
+    assert(probe.alphaB > 100, `[${tag}] 终点 B 命中笔迹（alpha>100）`, { alpha: probe.alphaB });
+    assert(probe.alphaA > 100, `[${tag}] 起点 A 命中笔迹（alpha>100）`, { alpha: probe.alphaA });
+    assert(probe.alphaOff === 0, `[${tag}] 偏离直线 60px 处为空（alpha=0）`, { alpha: probe.alphaOff });
+    assert(probe.offsetCss !== null && Math.abs(probe.offsetCss) <= 2, `[${tag}] 笔迹横向偏差 ≤2px`, {
+      offsetCss: probe.offsetCss,
+    });
+
+    return { p, probe, A, B, label };
+  } catch (e) {
+    assert(false, `[${label}] 命中测试执行失败：${e.message}`);
+    try {
+      await p.send('Target.closeTarget', { targetId: p.targetId });
+    } catch {
+      /* ignore */
+    }
+    return null;
+  }
+}
+
+const hit1920 = await hitTest({ label: '1920×1080 dpr1', width: 1920, height: 1080, dpr: 1 });
+if (hit1920) {
+  await screenshot(hit1920.p, `${SHOTS}/qa-hit-1920.png`);
+  try {
+    await hit1920.p.send('Target.closeTarget', { targetId: hit1920.p.targetId });
+  } catch {
+    /* ignore */
+  }
+}
+
+const hit1280 = await hitTest({ label: '1280×720 dpr1', width: 1280, height: 720, dpr: 1 });
+if (hit1280) {
+  await screenshot(hit1280.p, `${SHOTS}/qa-hit-1280.png`);
+  try {
+    await hit1280.p.send('Target.closeTarget', { targetId: hit1280.p.targetId });
+  } catch {
+    /* ignore */
+  }
+}
+
+const hit15 = await hitTest({ label: '1920×1080 dpr1.5', width: 1920, height: 1080, dpr: 1.5 });
+if (hit15) {
+  await screenshot(hit15.p, `${SHOTS}/qa-hit-dpr15.png`);
+  try {
+    await hit15.p.send('Target.closeTarget', { targetId: hit15.p.targetId });
+  } catch {
+    /* ignore */
+  }
+}
+
+/* ── 6b. 缩放后旧笔迹不变形（这是本轮 Bug 的原始场景） ── */
+const resizeTest = await hitTest({ label: '缩放前基准', width: 1920, height: 1080, dpr: 1 });
+if (resizeTest) {
+  const p = resizeTest.p;
+  const normA = await J(
+    `(() => {
+      const c = document.querySelector('[data-annotation-canvas]');
+      const r = c.getBoundingClientRect();
+      return JSON.stringify({
+        ax: (${resizeTest.A.x} - r.left) / r.width, ay: (${resizeTest.A.y} - r.top) / r.height,
+        bx: (${resizeTest.B.x} - r.left) / r.width, by: (${resizeTest.B.y} - r.top) / r.height
+      });
+    })()`,
+    p,
+  );
+
+  await p.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+  await sleep(1100); // 等 React 重算 scale + canvas 重新 fit
+
+  const after = await J(
+    `(() => {
+      const c = document.querySelector('[data-annotation-canvas]');
+      const rect = c.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const ctx = c.getContext('2d');
+      const W = c.width, H = c.height;
+      const data = ctx.getImageData(0, 0, W, H).data;
+      const maxAlpha = (x, y, r) => {
+        let m = 0;
+        for (let dy = -r; dy <= r; dy += 1) for (let dx = -r; dx <= r; dx += 1) {
+          const xi = Math.round(x + dx), yi = Math.round(y + dy);
+          if (xi < 0 || yi < 0 || xi >= W || yi >= H) continue;
+          m = Math.max(m, data[(yi * W + xi) * 4 + 3]);
+        }
+        return m;
+      };
+      const px = (nx, ny) => ({ x: nx * rect.width * dpr, y: ny * rect.height * dpr });
+      const mid = { nx: (${normA.ax} + ${normA.bx}) / 2, ny: (${normA.ay} + ${normA.by}) / 2 };
+      const m = px(mid.nx, mid.ny);
+      return JSON.stringify({
+        dpr: +dpr.toFixed(2),
+        backing: { w: W, h: H },
+        backingMatchesRect: W === Math.round(rect.width * dpr) && H === Math.round(rect.height * dpr),
+        alphaMid: maxAlpha(m.x, m.y, 5),
+        alphaEnd: maxAlpha(px(${normA.bx}, ${normA.by}).x, px(${normA.bx}, ${normA.by}).y, 5)
+      });
+    })()`,
+    p,
+  );
+
+  assert(after.backingMatchesRect, '[缩放后] 后备缓冲区已跟随可视尺寸重建', after);
+  assert(after.alphaMid > 100, '[缩放后] 原笔迹仍贴合同一相对位置（中点）', after);
+  assert(after.alphaEnd > 100, '[缩放后] 原笔迹终点仍贴合', after);
+  await screenshot(p, `${SHOTS}/qa-hit-resized.png`);
+  try {
+    await p.send('Target.closeTarget', { targetId: p.targetId });
+  } catch {
+    /* ignore */
+  }
+}
+
+/* ══════════ 6b. 通用 UI 体检（flow / syntax） ══════════ */
+const GEN = 'D:/agent工作区/livewidget-sandbox/docs/generated';
+
+async function injectWidget(widget) {
+  await goto(page, BASE, 1000);
+  const pos = await J(`(() => { const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='JSON'); const r=b.getBoundingClientRect(); return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2}); })()`);
+  await click(page, pos.x, pos.y);
+  await sleep(400);
+  await evaluate(
+    page,
+    `(() => { const ta=document.querySelector('textarea'); const set=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;
+      set.call(ta, ${JSON.stringify(JSON.stringify(widget))}); ta.dispatchEvent(new Event('input',{bubbles:true})); })()`,
+  );
+  const ap = await J(`(() => { const b=[...document.querySelectorAll('button')].find(x=>x.textContent.includes('校验并渲染')); const r=b.getBoundingClientRect(); return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2}); })()`);
+  await click(page, ap.x, ap.y);
+  await sleep(900);
+  return evaluate(page, `document.querySelector('h1') ? document.querySelector('h1').textContent.trim() : ''`);
+}
+
+for (const key of ['heart', 'syntax']) {
+  const file = `${GEN}/${key}.json`;
+  if (!existsSync(file)) {
+    assert(false, `[${key}] 缺少已生成的 JSON`);
+    continue;
+  }
+  const widget = JSON.parse(readFileSync(file, 'utf8'));
+  const title = await injectWidget(widget);
+  assert(title === widget.meta.title, `[${key}] 注入并渲染`, title);
+  await sleep(400);
+  checkHealth(await evaluate(page, HEALTH_EXPR), assert, key);
+  await screenshot(page, `${SHOTS}/qa-health-${key}.png`);
+}
+
+/* ══════════ 7. 全局溢出与日志 ══════════ */
+const sc = await globalScroll();
+assert(sc.sh === 1080, '页面无纵向溢出（scrollHeight = 1080）', sc);
+assert(sc.sw === 1920, '页面无横向溢出（scrollWidth = 1920）', sc);
+assert(consoleIssues.length === 0, '控制台 0 error / 0 warning', consoleIssues.slice(0, 5));
+
+/* ══════════ 汇总 ══════════ */
+for (const l of logs) console.log(`${l.ok ? 'PASS' : 'FAIL'}  ${l.msg}`);
+console.log('');
+if (failures.length) {
+  console.error(`✗ ${failures.length} 项断言失败：`);
+  for (const f of failures) console.error('  · ' + f);
+  cdp.close();
+  setTimeout(() => process.exit(1), 80);
+} else {
+  console.log(`✓ 全部通过（${logs.length} 项断言）· 截图已写入 docs/screenshots/`);
+  cdp.close();
+  setTimeout(() => process.exit(0), 80);
+}

@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.0",
+  "template": "InteractiveCanvasStage",
+  "meta": {
+    "title": "凸透镜成像规律",
+    "subject": "物理",
+    "accent": "indigo",
+    "grade": "初中"
+  },
+  "pedagogy": {
+    "keyPoint": "物距大于二倍焦距成倒立缩小实像；物距小于焦距成正立放大虚像。",
+    "misconceptions": [
+      "以为物体越靠近透镜，像一定越大",
+      "把虚像当成能用光屏承接的像",
+      "认为物在焦点上也能成清晰像"
+    ],
+    "variables": [
+      "物距 u",
+      "焦距 f"
+    ]
+  },
+  "caption": {
+    "text": "拖动物距滑块：像距与放大率在二倍焦距处翻转，实像倒立可承接，虚像正立需透过透镜看。",
+    "tone": "insight"
+  },
+  "data": {
+    "kind": "programmable",
+    "formula": "1/f = 1/u + 1/v",
+    "formulaNote": "薄透镜成像公式",
+    "controls": [
+      {
+        "id": "u",
+        "key": "u",
+        "type": "slider",
+        "label": "物距 u",
+        "min": 5,
+        "max": 60,
+        "step": 1,
+        "default": 30,
+        "unit": "cm"
+      },
+      {
+        "id": "f",
+        "key": "f",
+        "type": "slider",
+        "label": "焦距 f",
+        "min": 8,
+        "max": 20,
+        "step": 1,
+        "default": 12,
+        "unit": "cm"
+      }
+    ],
+    "telemetryScript": "const u=params.u,f=params.f; const near=Math.abs(u-f)<1.5; const v=near?null:1/(1/f-1/u); const m=v?Math.abs(v/u):null; let note,warn=false; if(v===null){note='物在焦点附近，折射光近似平行，不成清晰像';warn=true;} else if(v>0){note='倒立实像，可用光屏承接';warn=m>3;} else {note='正立放大虚像，与物同侧，需透过透镜观察';warn=near;} return {values:[{label:'像距 v',value:v?v.toFixed(1):'∞',unit:'cm'},{label:'放大率',value:m?m.toFixed(2):'—'},{label:'像的性质',value:v?(v>0?'倒立实像':'正立虚像'):'不成像'}],formula:'1/f = 1/u + 1/v',note:note,warn:warn};",
+    "drawScript": "const w=api.width,h=api.height,T=api.theme,D=api.draw,p=api.params; const gy=h*0.56,cx=w*0.5,u=p.u,f=p.f; const v=(Math.abs(u-f)<1.5)?null:1/(1/f-1/u); const span=Math.max(u,2*f,v?Math.abs(v):0,24); const sc=(w*0.42)/span; const objH=h*0.18; const lh=h*0.27; D.line(16,gy,w-16,gy,{stroke:T.line,width:1.5,opacity:0.85}); D.line(cx,gy-lh,cx,gy+lh,{stroke:T.accent,width:3}); D.line(cx,gy-lh,cx-9,gy-lh-13,{stroke:T.accent,width:2}); D.line(cx,gy-lh,cx+9,gy-lh-13,{stroke:T.accent,width:2}); D.line(cx,gy+lh,cx-9,gy+lh+13,{stroke:T.accent,width:2}); D.line(cx,gy+lh,cx+9,gy+lh+13,{stroke:T.accent,width:2}); D.label('凸透镜',cx+16,gy-lh-22,{size:13,color:T.muted,align:'left'}); D.point(cx-f*sc,gy,{r:3,stroke:T.muted}); D.label('F',cx-f*sc,gy+20,{size:12,color:T.muted,align:'center'}); D.point(cx+f*sc,gy,{r:3,stroke:T.muted}); D.label('F',cx+f*sc,gy+20,{size:12,color:T.muted,align:'center'}); D.point(cx-2*f*sc,gy,{r:3,stroke:T.muted}); D.label('2F',cx-2*f*sc,gy+20,{size:12,color:T.muted,align:'center'}); D.point(cx+2*f*sc,gy,{r:3,stroke:T.muted}); D.label('2F',cx+2*f*sc,gy+20,{size:12,color:T.muted,align:'center'}); const ox=cx-u*sc; D.arrow(ox,gy,ox,gy-objH,{stroke:T.ink,head:9,width:3}); D.label('物',ox,gy-objH-12,{size:13,color:T.ink,align:'center'}); if(v===null){ D.dashedLine(cx,gy-objH-120,cx,gy-lh,{stroke:T.danger,width:2}); D.label('不成像',cx+58,gy-objH-36,{size:14,color:T.danger,align:'left'}); } else if(v>0){ const ix=cx+v*sc; const ih=objH*(v/u); D.line(ox,gy-objH,cx,gy-objH,{stroke:T.muted,width:1.5,opacity:0.65}); if(ix<w-18){ D.line(cx,gy-objH,ix,gy+ih,{stroke:T.muted,width:1.5,opacity:0.65}); D.arrow(ix,gy,ix,gy+ih,{stroke:T.danger,head:9,width:3}); D.label('实像',ix,gy+ih+18,{size:13,color:T.danger,align:'center'}); } else { D.label('像距过大，像在画面外',w-24,gy-lh-24,{size:14,color:T.danger,align:'right'}); } } else { const ix=cx+v*sc; const ih=objH*Math.abs(v)/u; D.line(ox,gy-objH,cx,gy-objH,{stroke:T.muted,width:1.5,opacity:0.65,dashed:true}); D.dashedLine(cx,gy-objH,ix,gy-ih,{stroke:T.muted,width:1.5,opacity:0.65}); if(ix>26){ D.dashedLine(ix,gy,ix,gy-ih,{stroke:T.danger,width:2.5}); D.label('虚像（正立放大）',ix,gy-ih-16,{size:13,color:T.danger,align:'center'}); } else { D.label('虚像在画面外（放大过大）',26,gy-lh-24,{size:14,color:T.danger,align:'left'}); } }",
+    "canvasNote": "拖动滑块，观察像距与像的正倒变化"
+  }
+}
