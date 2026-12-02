@@ -7,6 +7,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { validateWidget } from '../../livewidget-pedagogy-skill/scripts/contract.mjs';
+import { dedupeById, resolveTree } from '../src/lib/graph.js';
 
 const DEFAULTS = {
   baseUrl: 'https://api.deepseek.com',
@@ -158,6 +159,11 @@ export function validateAndRepair(widget, schema) {
   } catch (e) {
     repairs.push(`修复过程异常：${e.message}`);
   }
+  try {
+    doc = normalizeGraphs(doc, repairs);
+  } catch (e) {
+    repairs.push(`图结构归一异常：${e.message}`);
+  }
   const check = validateWidget(schema, doc);
   return {
     ok: check.ok,
@@ -168,6 +174,44 @@ export function validateAndRepair(widget, schema) {
 }
 
 /* ────────────────────────── Skill 读取 ────────────────────────── */
+
+/**
+ * 图 / 树结构确定性归一（与前端共用同一套语义）
+ *  - 列表按 id 去重（同一 id 只保留首次出现）
+ *  - syntax 的 linkTo 是层级唯一真源：有父节点就不再当主干
+ *  - flow 的边只保留两端都存在、且非自环的
+ */
+function normalizeGraphs(widget, repairs) {
+  if (!widget || typeof widget !== 'object' || !widget.data) return widget;
+  const d = widget.data;
+
+  for (const field of ['nodes', 'structures', 'cards', 'blocks']) {
+    if (Array.isArray(d[field])) {
+      const before = d[field].length;
+      d[field] = dedupeById(d[field]);
+      if (d[field].length !== before) {
+        repairs.push(`data.${field}: 重复 id 已去重（${before} → ${d[field].length}）`);
+      }
+    }
+  }
+
+  if (d.kind === 'syntax' && Array.isArray(d.blocks)) {
+    const { list, dropped } = resolveTree(d.blocks, { parentKey: 'linkTo', mainKey: 'main' });
+    d.blocks = list;
+    dropped.forEach((msg) => repairs.push(`data.blocks: ${msg}`));
+  }
+
+  if (d.kind === 'flow' && Array.isArray(d.nodes)) {
+    const ids = new Set(d.nodes.map((n) => n.id));
+    const before = (d.edges || []).length;
+    d.edges = (d.edges || []).filter((e) => e && e.from && e.to && e.from !== e.to && ids.has(e.from) && ids.has(e.to));
+    if (d.edges.length !== before) {
+      repairs.push(`data.edges: 清理 ${before - d.edges.length} 条悬空/自环边`);
+    }
+  }
+
+  return widget;
+}
 
 export function readSkill(skillDir) {
   return {

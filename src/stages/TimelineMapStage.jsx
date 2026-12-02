@@ -1,4 +1,5 @@
 import React from 'react';
+import { dedupeById } from '../lib/graph.js';
 import { RailFooter } from '../lib/railSlot.jsx';
 
 /**
@@ -58,7 +59,7 @@ function smoothPath(points, tension = 1) {
 }
 
 export function Stage({ model, state, setState }) {
-  const nodes = model.data.nodes || [];
+  const nodes = dedupeById(model.data.nodes || []);
   // 指标名必须跟着教具走：历史课的「半殖民地程度」不能被写死成「情绪」
   const curves = model.data.curveLabel || '趋势';
   const last = Math.max(nodes.length - 1, 0);
@@ -234,7 +235,7 @@ export function Stage({ model, state, setState }) {
         </aside>
       </div>
 
-      {/* ── 下：情绪曲线 × 时间轴（零测量，纯百分比） ── */}
+      {/* ── 下：指标曲线 × 时间轴（零测量，纯百分比；标题随 curveLabel 动态） ── */}
       <div data-curve className="relative shrink-0 px-10 pb-3 pt-3" style={{ borderTop: '1px solid var(--hairline)' }}>
         <div className="mb-2 flex items-center justify-between">
           <span className="label-xs">{curves} × 时间轴</span>
@@ -255,7 +256,7 @@ export function Stage({ model, state, setState }) {
             <div style={{ minWidth: trackMin }}>
               {/* 折线层：固定逻辑坐标 + 非等比拉伸，只有线，没有文字 */}
               <div className="relative" style={{ height: 92 }}>
-                <svg viewBox="0 0 1000 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" role="img" aria-label="情绪曲线">
+                <svg viewBox="0 0 1000 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" role="img" aria-label={`${curves}曲线`}>
                   <defs>
                     <linearGradient id="lw-tl-area" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.1" />
@@ -338,12 +339,14 @@ export function Stage({ model, state, setState }) {
 }
 
 export function Controls({ model, state, setState }) {
-  const nodes = model.data.nodes || [];
+  const nodes = dedupeById(model.data.nodes || []);
   const last = Math.max(nodes.length - 1, 0);
   const active = clamp(state.active ?? 0, 0, last);
-  const pct = last === 0 ? 0 : (active / last) * 100;
   const metric = model.data.curveLabel || '指数';
-  const at = (i) => (last === 0 ? 50 : (i / last) * 100);
+  /* 原生 range 的 thumb 圆心活动区间是 [r, 100% - r]，
+     刻度点 / 文字 / 填充 / 自定义圆心必须全部用同一套内缩坐标，否则必然错位。 */
+  const ratio = (i) => (last === 0 ? 0 : i / last);
+  const pos = (i) => `calc(var(--thumb-r) + (100% - var(--thumb-r) * 2) * ${ratio(i)})`;
 
   return (
     <div className="flex h-full w-full items-center gap-10">
@@ -357,7 +360,7 @@ export function Controls({ model, state, setState }) {
       <div className="relative min-w-0 flex-1">
         <div className="lw-slider">
           <div className="lw-slider__track">
-            <div className="lw-slider__fill" style={{ width: `${pct}%` }} />
+            <div className="lw-slider__fill" style={{ width: pos(active) }} />
           </div>
           {/* 节点刻度：与下方地名同一百分比坐标系，可点击、hover 放大 */}
           {nodes.map((nd, i) => (
@@ -369,7 +372,7 @@ export function Controls({ model, state, setState }) {
               aria-label={`跳到 ${nd.year} 年`}
               onClick={() => setState((s) => ({ ...s, active: i }))}
               className="lw-tick"
-              style={{ left: `${at(i)}%` }}
+              style={{ left: pos(i) }}
             />
           ))}
           <input
@@ -382,6 +385,8 @@ export function Controls({ model, state, setState }) {
             aria-label="时间轴位置"
             onChange={(e) => setState((s) => ({ ...s, active: Number(e.target.value) }))}
           />
+          {/* 自绘圆心：与刻度 / 文字共用同一 ratio，几何上不可能错位 */}
+          <span className="lw-slider__thumb" data-tl-thumb style={{ left: pos(active) }} />
         </div>
         <div className="relative mt-1 h-4">
           {nodes.map((nd, i) => {
@@ -395,7 +400,7 @@ export function Controls({ model, state, setState }) {
                 data-tl-label={i}
                 className="tick-label absolute whitespace-nowrap"
                 style={{
-                  left: `${at(i)}%`,
+                  left: pos(i),
                   transform: align,
                   color: i === active ? 'var(--accent)' : 'var(--ink-3)',
                   fontWeight: i === active ? 600 : 400,

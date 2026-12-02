@@ -590,6 +590,121 @@ for (const key of ['heart', 'syntax']) {
   await screenshot(page, `${SHOTS}/qa-health-${key}.png`);
 }
 
+
+/* ══════════ 8. 对抗门禁：图结构唯一性（后端归一 + 前端渲染守卫） ══════════ */
+const dirtySyntax = {
+  schemaVersion: '1.0',
+  template: 'AnatomyBlockStage',
+  meta: { title: '脏数据句法', subject: '英语', accent: 'terracotta', grade: '高中' },
+  pedagogy: { keyPoint: '对抗夹具：重复 id / 主干父节点冲突 / 自环 / 悬空父', misconceptions: ['无'], variables: ['无'] },
+  caption: { text: '对抗夹具', tone: 'insight' },
+  data: {
+    kind: 'syntax',
+    sentence: 'A B C D',
+    blocks: [
+      { id: 'a', text: 'A', role: '主语', main: true },
+      { id: 'a', text: 'A-dup', role: '主语', main: true },
+      { id: 'b', text: 'B', role: '定语从句', main: true, linkTo: 'a', linkLabel: '修饰' },
+      { id: 'c', text: 'C', role: '并列', main: true, linkTo: 'c' },
+      { id: 'd', text: 'D', role: '补充', main: false, linkTo: 'zzz' },
+    ],
+    roles: [{ id: 's', label: '主语' }],
+  },
+};
+
+const schema = JSON.parse(readFileSync(new URL('../../livewidget-pedagogy-skill/schema.json', import.meta.url), 'utf8'));
+const { validateAndRepair } = await import('../server/livewidget.mjs');
+const backend = validateAndRepair(JSON.parse(JSON.stringify(dirtySyntax)), schema);
+const cleaned = (backend.widget && backend.widget.data && backend.widget.data.blocks) || [];
+assert(cleaned.length === 4, '[对抗1] 后端去重：5 块 → 4 块', cleaned.map((b) => b.id));
+assert(new Set(cleaned.map((b) => b.id)).size === cleaned.length, '[对抗1] 后端 id 全局唯一');
+assert(cleaned.find((b) => b.id === 'b')?.main !== true, '[对抗1] 有父节点的块被剥离 main');
+assert(!('linkTo' in (cleaned.find((b) => b.id === 'c') || {})), '[对抗1] 自环 linkTo 被切断');
+
+await injectWidget(dirtySyntax);
+const dedupeDom = await J(`(() => {
+  const tree = [...document.querySelectorAll('[data-tree-id]')].map((el) => el.getAttribute('data-tree-id'));
+  const strip = [...document.querySelectorAll('[data-block-id]')].map((el) => el.getAttribute('data-block-id'));
+  return JSON.stringify({ tree, strip });
+})()`);
+assert(dedupeDom.tree.length === new Set(dedupeDom.tree).size, '[对抗1] 画布节点 id 唯一（无重复卡片）', dedupeDom.tree);
+assert(dedupeDom.strip.length === new Set(dedupeDom.strip).size, '[对抗1] 原句条 id 唯一（无重复词块）', dedupeDom.strip);
+
+/* ══════════ 9. 对抗门禁：离散滑块圆心与刻度同心（首/中/尾） ══════════ */
+await goto(page, `${BASE}?preset=sushi`, 1200);
+const sliderDrift = async (idx) => {
+  await evaluate(
+    page,
+    `(() => { const el = document.querySelector('.lw-slider input'); if (!el) return;
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      set.call(el, '${idx}'); el.dispatchEvent(new Event('input', { bubbles: true })); })()`,
+  );
+  await sleep(240);
+  return J(`(() => {
+    const thumb = document.querySelector('[data-tl-thumb]');
+    const tick = document.querySelector('[data-tl-tick][data-on="true"]');
+    if (!thumb || !tick) return 'null';
+    const t = thumb.getBoundingClientRect(), k = tick.getBoundingClientRect();
+    return JSON.stringify({ thumb: t.left + t.width / 2, tick: k.left + k.width / 2, drift: Math.abs((t.left + t.width / 2) - (k.left + k.width / 2)) });
+  })()`);
+};
+for (const [label, idx] of [['首节点', 0], ['中间节点', 3], ['尾节点', 5]]) {
+  const d = await sliderDrift(idx);
+  assert(d !== null && d.drift <= 1.5, `[对抗2] 滑块圆心与刻度同心（${label}）`, d);
+}
+
+/* ══════════ 10. 对抗门禁：跨学科零硬编码（历史时间轴不得出现「情绪」） ══════════ */
+const hist = await J(`(async () => {
+  const r = await fetch('/docs/generated/semicolonial.json');
+  if (!r.ok) return JSON.stringify({ ok: false });
+  const w = await r.json();
+  window.__LW_LIBRARY__.open(w);
+  return JSON.stringify({ ok: true, label: w.data.curveLabel });
+})()`);
+await sleep(1200);
+const histText = await evaluate(page, `document.body.innerText`);
+assert(hist.ok, '[对抗3] 历史时间轴夹具可加载');
+assert(!histText.includes('情绪'), '[对抗3] 非文学主题页面不残留「情绪」文案');
+assert(histText.includes(hist.label || '半殖民地程度'), `[对抗3] 指标名动态绑定（${hist.label || '半殖民地程度'}）`);
+
+/* ══════════ 11. 对抗门禁：全 6 引擎横向溢出扫描 ══════════ */
+const OVERFLOW_SCAN = `(() => {
+  const stage = document.querySelector('[data-stage-card]');
+  if (!stage) return JSON.stringify({ err: 'no stage' });
+  const bad = [];
+  stage.querySelectorAll('*').forEach((el) => {
+    if (el.closest('svg')) return;
+    const t = (el.textContent || '').trim();
+    if (!t || t.length > 160) return;
+    if (el.childElementCount > 0) return;
+    const over = el.scrollWidth - el.clientWidth;
+    if (over > 1) bad.push({ t: t.slice(0, 24), over });
+  });
+  const aside = stage.querySelector('aside');
+  const clipped = aside ? aside.scrollHeight - aside.clientHeight : 0;
+  return JSON.stringify({ bad: bad.slice(0, 5), asideClip: clipped });
+})()`;
+const sixEngines = [
+  { name: 'timeline', kind: 'preset', key: 'sushi' },
+  { name: 'canvas', kind: 'preset', key: 'refraction' },
+  { name: 'anatomy', kind: 'preset', key: 'cell' },
+  { name: 'programmable', kind: 'file', key: 'flat' },
+  { name: 'syntax', kind: 'file', key: 'syntax' },
+  { name: 'flow', kind: 'file', key: 'heart' },
+];
+for (const eng of sixEngines) {
+  if (eng.kind === 'preset') {
+    await goto(page, `${BASE}?preset=${eng.key}`, 1200);
+  } else {
+    await goto(page, BASE, 1000);
+    await J(`(async () => { const r = await fetch('/docs/generated/${eng.key}.json'); const w = await r.json(); window.__LW_LIBRARY__.open(w); return '1'; })()`);
+    await sleep(1100);
+  }
+  const res = await J(OVERFLOW_SCAN);
+  assert(!res.err && res.bad.length === 0, `[对抗4] ${eng.name} 零横向文字溢出`, res.bad);
+  assert(res.asideClip <= 1, `[对抗4] ${eng.name} 右侧栏无裁切`, res.asideClip);
+}
+
 /* ══════════ 7. 全局溢出与日志 ══════════ */
 const sc = await globalScroll();
 assert(sc.sh === 1080, '页面无纵向溢出（scrollHeight = 1080）', sc);

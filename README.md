@@ -59,6 +59,17 @@ npm run dev          # http://127.0.0.1:5180
 | 小窗 | Web 端页内画中画（缩放克隆 Stage，`pointer-events:none`）；Electron 侧可接管 `window.__LW_PIP__ = { open, close, toggle, isOpen }` |
 | Design Tokens | `--shadow-dock-btn` / `--shadow-dock-input` / `--shadow-popover` 三组 iOS 悬浮阴影，统一 `#0F172A` 基底；画布 `#F6F7F9`、墨黑 `#111827`、发丝环 `rgba(15,23,42,0.07)`、卡片圆角 20 / 输入条 24 / 弹层 16 |
 
+## 第七棒：全平台不变量 + 4 项对抗门禁
+
+| 不变量 | 落地 |
+| --- | --- |
+| 图/树唯一性 | `src/lib/graph.js`：`dedupeById` + `resolveTree`（parent 为唯一层级真源，剥离冲突 main，断自环/环引用）。后端 `normalizeGraphs` 在 `validateAndRepair` 里确定性执行；前端 Syntax 用「useMemo 纯 DFS + renderedIds」摊平成不可变树，Flow/Anatomy/Timeline 统一 `dedupeById` |
+| 离散滑块坐标系 | `--thumb-r` 内缩坐标：刻度 / 地名 / 填充 / 自绘圆心全部 `calc(var(--thumb-r) + (100% - 2r) * ratio)`；原生 thumb 透明化只保留拖拽热区 |
+| 去领域硬编码 | 时间轴曲线标题、数值胶囊、SVG `aria-label` 全量改绑 `data.curveLabel`（缺省「趋势 / 指数」） |
+| 溢出 / 聚焦 / 字号 | `[data-stage-card]` 文本统一 `overflow-wrap:anywhere`；Syntax 胶囊 / Flow 步进 / Anatomy 结构选中统一 `scrollIntoView(smooth, center)`；`api.draw` 字号下限 14px |
+
+**4 项对抗门禁（qa-regression 内）**：① 脏数据防重（后端归一 + DOM id 唯一）② 滑块同心（首/中/尾 ≤1.5px）③ 跨学科零硬编码（无「情绪」残留）④ 6 引擎横向溢出与右栏裁切扫描。
+
 ## 第六棒：SVG 弧环 / 时间轴动态指标 / 字号底线
 
 | 问题 | 修复 |

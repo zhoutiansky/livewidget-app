@@ -30,6 +30,8 @@
     system-ui, sans-serif;
   --font-num: 'InterLocal', 'Inter', 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
   --radius-card: 20px;
+  /* 离散滑块圆角半径：刻度 / 文字 / 填充 / 自绘圆心全部据此内缩对齐 */
+  --thumb-r: 14px;
   --radius-nav: 12px;
   --radius-prompt: 24px;
   --radius-popover: 16px;
@@ -282,11 +284,27 @@ body {
 
 /* 滑块：56px 热区，6px 轨道，28px 拇指 */
 .lw-slider {
+  --thumb-r: 14px;
   position: relative;
   height: 56px;
   display: flex;
   align-items: center;
   flex: 1;
+}
+
+/* 自绘圆心（与刻度、文字共用同一内缩坐标） */
+.lw-slider__thumb {
+  position: absolute;
+  top: 50%;
+  width: calc(var(--thumb-r) * 2);
+  height: calc(var(--thumb-r) * 2);
+  margin: calc(var(--thumb-r) * -1) 0 0 calc(var(--thumb-r) * -1);
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.16);
+  pointer-events: none;
+  z-index: 2;
 }
 .lw-slider__track {
   position: absolute;
@@ -318,15 +336,17 @@ body {
   background: transparent;
 }
 .lw-slider input[type='range']::-webkit-slider-thumb {
+  /* 原生 thumb 只保留拖拽热区与取值，视觉交给 .lw-slider__thumb */
   -webkit-appearance: none;
   appearance: none;
-  width: 28px;
-  height: 28px;
+  width: calc(var(--thumb-r) * 2);
+  height: calc(var(--thumb-r) * 2);
   border-radius: 50%;
-  background: var(--surface);
-  border: 2px solid var(--accent);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.16);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
   margin-top: 14px;
+  opacity: 0;
 }
 .lw-slider input[type='range']:focus-visible::-webkit-slider-thumb {
   box-shadow: 0 0 0 6px var(--accent-weak);
@@ -796,6 +816,16 @@ svg, .lw-node, .lw-node:focus, .lw-node:focus:not(:focus-visible) {
     scroll-behavior: auto !important;
   }
 }
+
+/* 全引擎文本防溢出兜底：任何超长英文词 / 化学式 / 中文串都不许刺破卡片 */
+[data-stage-card] p,
+[data-stage-card] span,
+[data-stage-card] button,
+[data-stage-card] aside {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+[data-stage-card] aside { overflow-wrap: anywhere; }
 
 /* 全局按压反馈：所有可点元素按下瞬间 scale(0.97)（100ms ease-out） */
 .lw-nav:active { transform: scale(0.97); }

@@ -1,4 +1,5 @@
 import React from 'react';
+import { dedupeById } from '../lib/graph.js';
 import { RailFooter } from '../lib/railSlot.jsx';
 import SyntaxStage, { SyntaxControls, makeSyntaxState } from './SyntaxStage.jsx';
 import FlowStage, { FlowControls, makeFlowState } from './FlowStage.jsx';
@@ -337,7 +338,7 @@ export function Stage({ model, state, setState }) {
 }
 
 function AnatomyBody({ model, state, setState }) {
-  const structures = model.data.structures || [];
+  const structures = dedupeById(model.data.structures || []);
   const variant = state.variant || 'animal';
   const compare = !!state.compare;
   const animalMode = !compare && variant === 'animal';
@@ -361,7 +362,12 @@ function AnatomyBody({ model, state, setState }) {
     );
   }
 
-  const setSelected = (id) => setState((s) => ({ ...s, selected: id }));
+  const setSelected = (id) => {
+    setState((s) => ({ ...s, selected: id }));
+    requestAnimationFrame(() => {
+      document.querySelector(`[data-struct-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+    });
+  };
   const visible = structures.filter((s) => s.present.includes(variant));
   const plantOnly = selected.present.length === 1 && selected.present[0] === 'plant';
 
@@ -461,6 +467,7 @@ function AnatomyBody({ model, state, setState }) {
               return (
                 <button
                   key={s.id}
+                  data-struct-id={s.id}
                   onClick={() => setSelected(s.id)}
                   disabled={disabled}
                   aria-pressed={on}

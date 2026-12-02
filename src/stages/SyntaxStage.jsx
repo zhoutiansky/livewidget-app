@@ -1,5 +1,6 @@
 import React from 'react';
 import { RailFooter } from '../lib/railSlot.jsx';
+import { resolveTree } from '../lib/graph.js';
 
 /**
  * SyntaxStage — Apple Books 风格「纯净原句 + 阶梯树」（fallbackMode: syntax）
@@ -43,24 +44,33 @@ function Connector({ label, active }) {
 }
 
 export default function SyntaxStage({ model, state, setState }) {
-  const blocks = model.data.blocks || [];
+  /* 层级唯一真源 = linkTo：顶层只由「无有效父节点」派生，
+     不再用 main 与 linkTo 两套条件各挂一次，杜绝同一 id 渲染两遍。 */
+  const tree = React.useMemo(() => resolveTree(model.data.blocks || [], { parentKey: 'linkTo', mainKey: 'main' }), [model.data.blocks]);
+  const blocks = tree.list;
   const mainOnly = !!state.mainOnly;
   const selected = blocks.find((b) => b.id === state.selected) || null;
   const linkTargetId = selected && selected.linkTo ? selected.linkTo : null;
 
-  const roots = React.useMemo(() => {
-    const mains = blocks.filter((b) => b.main);
-    if (mains.length) return mains;
-    return blocks.filter((b) => !b.linkTo || !blocks.some((x) => x.id === b.linkTo));
-  }, [blocks]);
-
   const kidsOf = React.useMemo(() => {
     const map = {};
-    for (const b of blocks) {
-      if (b.linkTo && b.linkTo !== b.id) (map[b.linkTo] = map[b.linkTo] || []).push(b);
-    }
+    for (const [parent, kids] of tree.kidsOf.entries()) map[parent] = kids;
     return map;
-  }, [blocks]);
+  }, [tree]);
+
+  /* 唯一性由结构保证 + renderedIds 兜底：
+     在 useMemo 里做一次纯 DFS，把树摊平成「节点 + 子节点」的不可变结构；
+     同一个 id 只可能被收进去一次，渲染阶段不再有任何可变状态。 */
+  const visible = React.useMemo(() => {
+    const renderedIds = new Set();
+    const walk = (node, depth) => {
+      if (!node || node.id == null || renderedIds.has(node.id)) return null;
+      renderedIds.add(node.id);
+      const kids = mainOnly ? [] : (kidsOf[node.id] || []).map((k) => walk(k, depth + 1)).filter(Boolean);
+      return { node, depth, kids };
+    };
+    return tree.roots.map((r) => walk(r, 0)).filter(Boolean);
+  }, [tree, kidsOf, mainOnly]);
 
   const select = (id) => setState((s) => ({ ...s, selected: s.selected === id ? null : id }));
 
@@ -74,8 +84,8 @@ export default function SyntaxStage({ model, state, setState }) {
       ? model.data.roles
       : [...new Set(blocks.map((b) => b.role))].map((r) => ({ id: r, label: r }));
 
-  function LadderNode({ block, depth = 0 }) {
-    const kids = mainOnly ? [] : kidsOf[block.id] || [];
+  function LadderNode({ item }) {
+    const { node: block, depth, kids } = item;
     const on = block.id === state.selected;
     return (
       <div className={`flex flex-col items-center ${depth === 0 ? 'min-w-0 flex-1' : ''}`} data-tree-id={block.id}>
@@ -106,9 +116,9 @@ export default function SyntaxStage({ model, state, setState }) {
         {kids.length > 0 && (
           <div className="flex items-start justify-center gap-8">
             {kids.map((k) => (
-              <div key={k.id} className="flex flex-col items-center">
-                <Connector label={k.linkLabel} active={k.id === state.selected} />
-                <LadderNode block={k} depth={depth + 1} />
+              <div key={k.node.id} className="flex flex-col items-center">
+                <Connector label={k.node.linkLabel} active={k.node.id === state.selected} />
+                <LadderNode item={k} />
               </div>
             ))}
           </div>
@@ -179,8 +189,8 @@ export default function SyntaxStage({ model, state, setState }) {
         {/* 下半区：阶梯树（占主舞台 72% 宽，大屏教学尺度） */}
         <div className="mt-4 flex min-h-0 flex-1 justify-center overflow-auto pb-2">
           <div className="flex w-[72%] min-w-[560px] items-start justify-center gap-10" data-ladder>
-            {roots.map((r) => (
-              <LadderNode key={r.id} block={r} />
+            {visible.map((item) => (
+              <LadderNode key={item.node.id} item={item} />
             ))}
           </div>
         </div>

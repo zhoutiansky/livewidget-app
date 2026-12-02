@@ -1,4 +1,5 @@
 import React from 'react';
+import { dedupeById } from '../lib/graph.js';
 import { RailFooter } from '../lib/railSlot.jsx';
 
 /**
@@ -84,7 +85,7 @@ function layout(model, nodes) {
 
 export default function FlowStage({ model, state, setState }) {
   const { edges } = buildGraph(model);
-  const { placed, isCycle } = layout(model, model.data.nodes || []);
+  const { placed, isCycle } = layout(model, dedupeById(model.data.nodes || []));
   const byId = Object.fromEntries(placed.map((p) => [p.id, p]));
   const total = placed.length;
 
@@ -229,6 +230,8 @@ export default function FlowStage({ model, state, setState }) {
                 tabIndex={0}
                 aria-label={p.label}
                 aria-pressed={on}
+                data-flow-index={i}
+                data-flow-active={on ? 'true' : 'false'}
                 opacity={dim ? 0.94 : 1}
                 onClick={() => select(i)}
                 onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && select(i)}
@@ -338,7 +341,15 @@ export default function FlowStage({ model, state, setState }) {
 export function FlowControls({ model, state, setState }) {
   const total = (model.data.nodes || []).length;
   const active = Math.max(0, Math.min(total - 1, Number.isFinite(state.active) ? state.active : 0));
-  const go = (i) => setState((s) => ({ ...s, active: Math.max(0, Math.min(total - 1, i)) }));
+  const go = (i) => {
+    setState((s) => ({ ...s, active: Math.max(0, Math.min(total - 1, i)) }));
+    // 切步骤后把当前节点滚进视野（画布可滚动时才有意义）
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        document.querySelector('[data-flow-active="true"]')?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+      });
+    });
+  };
 
   const pill = (label, disabled, onClick, primary) => (
     <button

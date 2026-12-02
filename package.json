@@ -20,7 +20,8 @@
     "qa:round4": "node scripts/p4-shots.mjs",
     "qa:round5": "node scripts/p5-shots.mjs",
     "qa:round6": "node scripts/p6-shots.mjs",
-    "qa:round7": "node scripts/p7-shots.mjs"
+    "qa:round7": "node scripts/p7-shots.mjs",
+    "qa:round8": "node scripts/p8-shots.mjs"
   },
   "dependencies": {
     "react": "18.3.1",
