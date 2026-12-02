@@ -175,18 +175,25 @@ function makeDraw(ctx, api) {
   const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   const placeBox = (box, anchor) => {
     const gap = box.h + 6;
-    const M = 10; // 安全外扩边距：双标签叠加时留出呼吸感
+    // 安全外扩边距：只用于"真的贴上了"的判定。
+    // 之前给 10px，会把「卡片标题(y+28) + 卡片数值(y+60)」这种 32px 行距的正常排版
+    // 误判成碰撞，然后整块下推一个行高 —— 正是"文字跑出卡片"的元凶。
+    // 实测 32px 行距下两行净空 6.4px，用 3px 既保留呼吸感又不再误伤。
+    const M = 3;
+    const clampY = (v) => Math.min(Math.max(v, 4), Math.max(4, api.height - box.h - 4));
+    const clampX = (v) => Math.min(Math.max(v, 4), Math.max(4, api.width - box.w - 4));
     const candidates = [[0, 0]];
     for (let k = 1; k <= 3; k += 1) candidates.push([0, -k * gap], [0, k * gap]);
     for (const [ox, oy] of candidates) {
-      const b = { x: box.x + ox, y: box.y + oy, w: box.w, h: box.h };
+      const b = { x: clampX(box.x + ox), y: clampY(box.y + oy), w: box.w, h: box.h };
       const test = { x: b.x - M, y: b.y - M, w: b.w + 2 * M, h: b.h + 2 * M };
       if (!placed.some((o) => hit(test, o))) {
         placed.push(b);
         return { box: b, moved: Math.abs(ox) + Math.abs(oy) > 0, anchor };
       }
     }
-    const b = { x: box.x, y: box.y + 4 * gap, w: box.w, h: box.h };
+    // 兜底：宁可原地画（可能压字），也绝不把标签丢到画布外
+    const b = { x: clampX(box.x), y: clampY(box.y + 4 * gap), w: box.w, h: box.h };
     placed.push(b);
     return { box: b, moved: true, anchor };
   };
@@ -295,11 +302,19 @@ function makeDraw(ctx, api) {
       const content = String(text == null ? '' : text);
       const w = measureText(content, size, weight);
       const h = size * 1.35;
-      const res = placeBox({ x: num(x, 0) - w / 2, y: num(y, 0) - h / 2, w, h }, { x: num(x, 0), y: num(y, 0) });
+      const align = opts.align === 'left' || opts.align === 'right' ? opts.align : 'center';
+      const ax = num(x, 0);
+      const ay = num(y, 0);
+      // 锚点语义必须唯一：left → 文本左缘 = x；right → 右缘 = x；center → 文本中心 = x。
+      // 卡片内居中文字请传 cardX + cardW/2，或 align:'left' 传 cardX + padding。
+      const boxX = align === 'left' ? ax : align === 'right' ? ax - w : ax - w / 2;
+      const res = placeBox({ x: boxX, y: ay - h / 2, w, h }, { x: ax, y: ay });
       guide(res, opts.guide);
       ctx.save();
       ctx.fillStyle = safeColor(opts.color, T.ink);
       ctx.font = `${weight} ${size}px ${T.fontMono}`;
+      // 一律以"碰撞盒中心"绘制：textAlign 固定 center，盒子的左右缘由上面的 align 决定，
+      // 这样防重叠位移与视觉锚点永远一致，不会出现"盒在卡内、字在卡外"。
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.globalAlpha = Math.min(1, Math.max(0, num(opts.opacity, 1)));
@@ -321,7 +336,11 @@ function makeDraw(ctx, api) {
       const padX = num(opts.padX, 12);
       const h = size + 12;
       const w = tw + padX * 2;
-      const res = placeBox({ x: num(x, 0) - w / 2, y: num(y, 0) - h / 2, w, h }, { x: num(x, 0), y: num(y, 0) });
+      const align = opts.align === 'left' || opts.align === 'right' ? opts.align : 'center';
+      const px = num(x, 0);
+      const py = num(y, 0);
+      const boxX = align === 'left' ? px : align === 'right' ? px - w : px - w / 2;
+      const res = placeBox({ x: boxX, y: py - h / 2, w, h }, { x: px, y: py });
       guide(res, opts.guide);
       const bg = T.name === 'board' ? 'rgba(38,42,50,0.94)' : 'rgba(255,255,255,0.94)';
       const fg = safeColor(opts.color, T.ink);
@@ -512,6 +531,8 @@ function makeDraw(ctx, api) {
       }
     };
   }
+  // draw.text 是 label 的别名：不同模型对"画文字"的命名习惯不同，统一收口
+  safe.text = safe.label;
   return safe;
 }
 
@@ -600,6 +621,17 @@ export default function ProgrammableStage({ model, state }) {
       const cw = rect.width;
       const ch = rect.height;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // 帧级状态隔离：脚本可能直接操作 ctx（甚至 save 后不 restore），
+      // 每帧开头强制归零，杜绝 textAlign / textBaseline / alpha / dash / shadow 跨帧污染。
+      ctx.globalAlpha = 1;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.setLineDash([]);
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.lineWidth = 1;
       ctx.clearRect(0, 0, cw, ch);
 
       const api = {

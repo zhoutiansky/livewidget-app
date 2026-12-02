@@ -7,13 +7,14 @@ import Dock from './components/Dock.jsx';
 import Sheet from './components/Sheet.jsx';
 import AnnotationLayer from './components/AnnotationLayer.jsx';
 import QuestionCard from './components/QuestionCard.jsx';
+import GenerationOverlay from './components/GenerationOverlay.jsx';
 import { Stage as TimelineStage, Controls as TimelineControls, makeInitialState as timelineInit } from './stages/TimelineMapStage.jsx';
 import { Stage as CanvasStage, Controls as CanvasControls, makeInitialState as canvasInit } from './stages/InteractiveCanvasStage.jsx';
 import { Stage as AnatomyStage, Controls as AnatomyControls, makeInitialState as anatomyInit } from './stages/AnatomyBlockStage.jsx';
 import { PRESETS } from './lib/presets.js';
 import { PLAZA, PLAZA_BY_KEY } from './lib/plaza.js';
 import { RailSlotProvider } from './lib/railSlot.jsx';
-import { loadAnchor, saveAnchor, toPayload } from './lib/curriculum.js';
+import { loadAnchor, saveAnchor, toPayload, labelOf } from './lib/curriculum.js';
 import { useLibrary, upsertWidget, renameLibraryItem, removeLibraryItem, listLibrary } from './lib/storage.js';
 import { shouldKeepBase } from './lib/intent.js';
 import { generateWidget, offlineRoute } from './lib/deepseek.js';
@@ -101,7 +102,18 @@ export default function App() {
 
   const [homePrompt, setHomePrompt] = React.useState('');
   const [dockPrompt, setDockPrompt] = React.useState('');
-  const [gen, setGen] = React.useState({ busy: false, elapsed: 0, from: null });
+  const [gen, setGen] = React.useState({ busy: false, elapsed: 0, from: null, prompt: '', startedAt: 0 });
+  const [overlayOpen, setOverlayOpen] = React.useState(false);
+
+  /* 生成浮层：开始立即出现，结束保留 260ms 做淡出，绝不"闪一下就没"或"卡住不走" */
+  React.useEffect(() => {
+    if (gen.busy) {
+      setOverlayOpen(true);
+      return undefined;
+    }
+    const t = setTimeout(() => setOverlayOpen(false), 260);
+    return () => clearTimeout(t);
+  }, [gen.busy]);
   const abortRef = React.useRef(null);
 
   const qm = model && model.questionMeta && (model.questionMeta.givens || []).length >= 2 ? model.questionMeta : null;
@@ -203,7 +215,7 @@ export default function App() {
 
     const ac = new AbortController();
     abortRef.current = ac;
-    setGen({ busy: true, elapsed: 0, from });
+    setGen({ busy: true, elapsed: 0, from, prompt, startedAt: Date.now() });
     const iv = setInterval(() => setGen((g) => ({ ...g, elapsed: g.elapsed + 1 })), 1000);
 
     try {
@@ -235,7 +247,7 @@ export default function App() {
     } finally {
       clearInterval(iv);
       abortRef.current = null;
-      setGen({ busy: false, elapsed: 0, from: null });
+      setGen((g) => ({ busy: false, elapsed: 0, from: null, prompt: g.prompt, startedAt: g.startedAt }));
     }
   };
 
@@ -566,6 +578,15 @@ export default function App() {
               )}
             </div>
           </div>
+        )}
+
+        {overlayOpen && (
+          <GenerationOverlay
+            prompt={gen.prompt}
+            anchorLabel={labelOf(anchor)}
+            leaving={!gen.busy}
+            onCancel={cancelGenerate}
+          />
         )}
 
         {toast && (

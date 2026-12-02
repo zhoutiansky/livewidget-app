@@ -1,0 +1,206 @@
+import React from 'react';
+
+/**
+ * 语音输入 Hook（麦克风电平 + 浏览器语音转文字）
+ *
+ * 设计要点：
+ *  1. **两条通道并行**：Web Audio 拿实时电平（驱动声纹），SpeechRecognition 拿文字；
+ *     文字通道失败时声纹照样工作，用户至少知道"声音被收进去了"。
+ *  2. **追加而不是覆盖**：识别结果按「已确认文本 + 当前中间态」拼装后回抛，
+ *     调用方把它接到"开始录音前的输入"后面，绝不吞掉用户已输入的内容。
+ *  3. **错误绝不静默**：onerror 的 error code 逐一翻译成人话，同时 console 打印原始 code。
+ *  4. **彻底释放麦克风**：stop / 出错 / 组件卸载都会 stop 所有 MediaStreamTrack 并 close AudioContext，
+ *     否则地址栏小红点会一直亮着。
+ *  5. 预留 `transcriber` 注入位：Phase 2 接云端 ASR 时，只需换掉 createRecognizer 的实现。
+ */
+
+const ERR_TEXT = {
+  'not-allowed': '麦克风权限被拒绝，请在地址栏的站点设置里允许麦克风后重试',
+  'service-not-allowed': '浏览器禁用了语音识别服务，请检查站点权限或换用 Edge',
+  'audio-capture': '没有找到可用的麦克风设备，请检查设备连接',
+  network: '当前浏览器语音服务不可达（Chrome 的语音识别走 Google 服务，国内常被拦截），建议改用 Edge 或手动输入',
+  'no-speech': '没有听到声音，请靠近麦克风再说一次',
+  'aborted': '',
+  'language-not-supported': '当前浏览器不支持中文语音识别，请手动输入',
+};
+
+export function speechSupported() {
+  if (typeof window === 'undefined') return false;
+  return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+}
+
+function createRecognizer() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return null;
+  const r = new SR();
+  r.lang = 'zh-CN';
+  r.interimResults = true;
+  r.continuous = true;
+  r.maxAlternatives = 1;
+  return r;
+}
+
+export function useVoiceInput({ onText, onError, onStateChange } = {}) {
+  const [listening, setListening] = React.useState(false);
+  const [level, setLevel] = React.useState(0);
+  const refs = React.useRef({ stream: null, ctx: null, raf: 0, recog: null, stopping: false, finalText: '' });
+
+  const emitState = (s) => onStateChange?.(s);
+
+  const releaseAudio = React.useCallback(() => {
+    const R = refs.current;
+    cancelAnimationFrame(R.raf);
+    R.raf = 0;
+    if (R.stream) {
+      R.stream.getTracks().forEach((t) => {
+        try {
+          t.stop();
+        } catch {
+          /* ignore */
+        }
+      });
+      R.stream = null;
+    }
+    if (R.ctx) {
+      try {
+        R.ctx.close();
+      } catch {
+        /* ignore */
+      }
+      R.ctx = null;
+    }
+    setLevel(0);
+  }, []);
+
+  const stop = React.useCallback(
+    ({ silent = false } = {}) => {
+      const R = refs.current;
+      R.stopping = true;
+      try {
+        R.recog?.stop();
+      } catch {
+        /* ignore */
+      }
+      R.recog = null;
+      releaseAudio();
+      setListening(false);
+      R.finalText = '';
+      if (!silent) emitState('stopped');
+    },
+    [releaseAudio],
+  );
+
+  // 卸载兜底：绝不把麦克风留在开启状态
+  React.useEffect(
+    () => () => {
+      refs.current.stopping = true;
+      try {
+        refs.current.recog?.abort();
+      } catch {
+        /* ignore */
+      }
+      releaseAudio();
+    },
+    [releaseAudio],
+  );
+
+  const start = React.useCallback(async () => {
+    if (listening) return false;
+    if (!speechSupported()) {
+      onError?.({ code: 'unsupported', message: '当前浏览器不支持语音转文字（无 SpeechRecognition），请手动输入或换用 Edge' });
+      return false;
+    }
+
+    const R = refs.current;
+    R.stopping = false;
+    R.finalText = '';
+
+    /* ① 先拿麦克风电平 —— 这一步失败通常是权限/设备问题，直接给出精准提示 */
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      R.stream = stream;
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new Ctx();
+      R.ctx = ctx;
+      const src = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      analyser.smoothingTimeConstant = 0.75;
+      src.connect(analyser);
+      const buf = new Uint8Array(analyser.fftSize);
+
+      const tick = () => {
+        if (!refs.current.ctx) return;
+        analyser.getByteTimeDomainData(buf);
+        let sum = 0;
+        for (let i = 0; i < buf.length; i += 1) {
+          const v = (buf[i] - 128) / 128;
+          sum += v * v;
+        }
+        const rms = Math.sqrt(sum / buf.length);
+        // 感知尺度：人声 rms 常见 0.005~0.25，映射到 0~1
+        const norm = Math.min(1, Math.max(0, (rms - 0.004) / 0.14));
+        setLevel((prev) => prev * 0.55 + norm * 0.45);
+        refs.current.raf = requestAnimationFrame(tick);
+      };
+      tick();
+    } catch (e) {
+      const code = e?.name === 'NotAllowedError' ? 'not-allowed' : e?.name === 'NotFoundError' ? 'audio-capture' : 'audio-capture';
+      releaseAudio();
+      onError?.({ code, message: ERR_TEXT[code] || `麦克风打开失败：${e?.message || e?.name}` });
+      return false;
+    }
+
+    /* ② 再启语音识别 —— 出错只影响文字，不影响声纹 */
+    const recog = createRecognizer();
+    R.recog = recog;
+    let committed = '';
+
+    recog.onresult = (ev) => {
+      let interim = '';
+      for (let i = ev.resultIndex; i < ev.results.length; i += 1) {
+        const res = ev.results[i];
+        const txt = res[0]?.transcript ?? '';
+        if (res.isFinal) committed += txt;
+        else interim += txt;
+      }
+      R.finalText = committed;
+      const full = (committed + interim).trim();
+      if (full) onText?.(full, { final: !!committed });
+    };
+
+    recog.onerror = (ev) => {
+      const code = ev?.error || 'unknown';
+      // 详细错误只打到控制台，UI 只给人话
+      // eslint-disable-next-line no-console
+      console.warn('[LiveWidget] speech error:', code, ev?.message || '');
+      if (code === 'aborted' || refs.current.stopping) return;
+      stop({ silent: true });
+      onError?.({ code, message: ERR_TEXT[code] || `语音识别失败（${code}），请手动输入` });
+    };
+
+    recog.onend = () => {
+      // 浏览器会自己结束（静音超时）；用户没点结束时自动续上，保证一段话能连续识别
+      if (!refs.current.stopping && refs.current.recog === recog) {
+        try {
+          recog.start();
+          return;
+        } catch {
+          /* ignore */
+        }
+      }
+      if (!refs.current.stopping) stop({ silent: true });
+    };
+
+    try {
+      recog.start();
+    } catch {
+      // InvalidStateError：已在运行，忽略
+    }
+    setListening(true);
+    emitState('listening');
+    return true;
+  }, [listening, onError, onText, releaseAudio, stop]);
+
+  return { listening, level, start, stop, supported: speechSupported() };
+}

@@ -489,3 +489,32 @@ svg, .lw-node, .lw-node:focus, .lw-node:focus:not(:focus-visible) {
 [data-theme='board'] .lw-showcase span[style*="border-radius: 12px"] {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
 }
+
+/* ══════════════════════════════════════════════════════════════
+   正在生成 · 居中进度浮层
+══════════════════════════════════════════════════════════════ */
+@keyframes lw-overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lw-overlay-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes lw-card-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes lw-breathe {
+  0%, 100% { opacity: 0.3; transform: scale(0.9); }
+  50% { opacity: 0.85; transform: scale(1.08); }
+}
+@keyframes lw-breathe-soft {
+  0%, 100% { box-shadow: 0 0 0 0 var(--accent-weak); }
+  50% { box-shadow: 0 0 0 6px var(--accent-weak); }
+}
+
+.lw-overlay { animation: lw-overlay-in 200ms var(--ease-ios) both; }
+.lw-overlay[data-leaving='true'] { animation: lw-overlay-out 240ms var(--ease-ios) forwards; pointer-events: none; }
+.lw-overlay-card { animation: lw-card-in 260ms var(--ease-ios) both; transition: transform 240ms var(--ease-ios); }
+.lw-overlay[data-leaving='true'] .lw-overlay-card { transform: scale(0.985); }
+.lw-ring-halo { animation: lw-spin-soft 3.4s linear infinite; transform-origin: 36px 36px; }
+.lw-breathe { animation: lw-breathe 2.4s ease-in-out infinite; }
+.lw-breathe-soft { animation: lw-breathe-soft 1.8s ease-in-out infinite; }
+
+/* 声纹条在深色下也要有足够对比 */
+[data-theme='board'] [data-voice-indicator] { color: var(--accent); }

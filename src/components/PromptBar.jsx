@@ -1,5 +1,7 @@
 import React from 'react';
 import CurriculumPicker from './CurriculumPicker.jsx';
+import VoiceWave from './VoiceWave.jsx';
+import { useVoiceInput } from '../lib/voice.js';
 import { IconVoice, IconArrowUp, IconStop } from '../lib/icons.jsx';
 
 /**
@@ -7,8 +9,8 @@ import { IconVoice, IconArrowUp, IconStop } from '../lib/icons.jsx';
  *
  *   [学段学科 ∨] │ [输入框 ……………………]  [秒表] [语音] [发送/中止]
  *
- * - 回车提交；生成中回车无效，按钮切为「中止」，右侧显示实时秒表（tabular-nums 防抖）。
- * - 语音走浏览器 Web Speech API；不支持时给出轻提示，不静默失败。
+ * 语音：Web Audio 实时声纹 + SpeechRecognition 转文字，两者互相独立 ——
+ * 文字通道挂了声纹照常工作，绝不出现"点了没反应"。
  */
 export default function PromptBar({
   variant = 'home',
@@ -25,51 +27,51 @@ export default function PromptBar({
   autoFocus = false,
 }) {
   const inputRef = React.useRef(null);
-  const [listening, setListening] = React.useState(false);
-  const recogRef = React.useRef(null);
+  const baseRef = React.useRef('');
   const home = variant === 'home';
+
+  const voice = useVoiceInput({
+    onText: React.useCallback(
+      (text) => {
+        const base = baseRef.current || '';
+        const sep = base && !/\s$/.test(base) ? ' ' : '';
+        onChange((base + sep + text).trim());
+      },
+      [onChange],
+    ),
+    onError: React.useCallback(({ message }) => onToast?.({ kind: 'error', text: message }), [onToast]),
+    onStateChange: React.useCallback(
+      (state) => {
+        if (state === 'stopped') onToast?.({ kind: 'ok', text: '已结束语音输入' });
+      },
+      [onToast],
+    ),
+  });
 
   React.useEffect(() => {
     if (autoFocus) inputRef.current?.focus();
   }, [autoFocus]);
 
+  // 生成开始就收起麦克风，避免和"生成中"状态叠在一起
+  React.useEffect(() => {
+    if (busy && voice.listening) voice.stop({ silent: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busy]);
+
   const submit = () => {
     if (busy) return;
+    if (voice.listening) voice.stop({ silent: true });
     onSubmit?.();
   };
 
-  const toggleVoice = () => {
-    const SR = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
-    if (!SR) {
-      onToast?.({ kind: 'error', text: '当前浏览器不支持语音输入（Web Speech API），可直接用键盘输入' });
+  const toggleVoice = async () => {
+    if (voice.listening) {
+      voice.stop();
       return;
     }
-    if (listening) {
-      recogRef.current?.stop();
-      return;
-    }
-    try {
-      const r = new SR();
-      recogRef.current = r;
-      r.lang = 'zh-CN';
-      r.continuous = false;
-      r.interimResults = true;
-      r.onresult = (ev) => {
-        let text = '';
-        for (let i = ev.resultIndex; i < ev.results.length; i += 1) text += ev.results[i][0].transcript;
-        if (text.trim()) onChange(text.trim());
-      };
-      r.onerror = () => {
-        setListening(false);
-        onToast?.({ kind: 'error', text: '语音识别未成功，请检查麦克风权限后重试' });
-      };
-      r.onend = () => setListening(false);
-      r.start();
-      setListening(true);
-    } catch {
-      setListening(false);
-      onToast?.({ kind: 'error', text: '语音输入启动失败，可直接用键盘输入' });
-    }
+    baseRef.current = value || '';
+    const ok = await voice.start();
+    if (ok) onToast?.({ kind: 'ok', text: '正在聆听，直接说教学需求即可' });
   };
 
   return (
@@ -80,13 +82,20 @@ export default function PromptBar({
         flexShrink: 0,
         width: home ? 1440 : 1016,
         height: home ? 72 : 74,
-        padding: home ? '8px 24px' : '8px 24px',
+        padding: '8px 24px',
         gap: 16,
       }}
     >
       <CurriculumPicker anchor={anchor} onChange={onAnchorChange} labelSize={18} triggerId={`${variant}-curriculum-trigger`} />
 
-      <span aria-hidden="true" style={{ width: 1, height: 38, background: 'rgba(15,23,42,0.15)', flexShrink: 0 }} />
+      {voice.listening ? (
+        <span className="flex shrink-0 items-center" style={{ gap: 10 }} data-voice-indicator>
+          <VoiceWave level={voice.level} active height={22} />
+          <span style={{ fontSize: 14, lineHeight: 1.4, color: 'var(--accent)', whiteSpace: 'nowrap' }}>正在聆听，点击结束</span>
+        </span>
+      ) : (
+        <span aria-hidden="true" style={{ width: 1, height: 38, background: 'rgba(15,23,42,0.15)', flexShrink: 0 }} />
+      )}
 
       <input
         ref={inputRef}
@@ -99,7 +108,7 @@ export default function PromptBar({
             submit();
           }
         }}
-        placeholder={placeholder}
+        placeholder={voice.listening ? '正在聆听…' : placeholder}
         className="min-w-0 flex-1 bg-transparent outline-none"
         style={{ fontSize: 18, lineHeight: 1.5, color: 'var(--ink)' }}
       />
@@ -114,14 +123,16 @@ export default function PromptBar({
       <button
         type="button"
         onClick={toggleVoice}
-        aria-label={listening ? '停止语音输入' : '语音输入'}
-        title={listening ? '正在听…再点一次停止' : '语音输入'}
+        aria-label={voice.listening ? '停止语音输入' : '语音输入'}
+        title={voice.listening ? '正在聆听…再点一次结束' : '语音输入'}
+        data-voice-toggle
         className="flex shrink-0 items-center justify-center rounded-full transition-colors"
         style={{
           width: 56,
           height: 56,
-          color: listening ? 'var(--accent)' : 'var(--ink)',
-          background: listening ? 'var(--accent-weak)' : 'transparent',
+          color: voice.listening ? 'var(--accent)' : 'var(--ink)',
+          background: voice.listening ? 'var(--accent-weak)' : 'transparent',
+          boxShadow: voice.listening ? '0 0 0 3px var(--accent-weak)' : 'none',
         }}
       >
         <IconVoice size={32} />

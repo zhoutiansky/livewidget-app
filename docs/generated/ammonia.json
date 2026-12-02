@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.0",
+  "template": "InteractiveCanvasStage",
+  "meta": {
+    "title": "合成氨平衡移动",
+    "subject": "化学",
+    "accent": "sage",
+    "grade": "高中"
+  },
+  "pedagogy": {
+    "keyPoint": "勒夏特列原理：改变条件，平衡向减弱这种改变的方向移动。",
+    "misconceptions": [
+      "以为升温一定提高合成氨产率",
+      "以为压强只改变速率不影响平衡",
+      "忽略正向放热，误判温度移动方向"
+    ],
+    "variables": [
+      "温度 T",
+      "压强 P"
+    ]
+  },
+  "caption": {
+    "text": "高温使平衡逆向、高压使平衡正向；实际生产还要兼顾速率与催化剂活性。",
+    "tone": "insight"
+  },
+  "data": {
+    "kind": "programmable",
+    "formula": "N₂ + 3H₂ ⇌ 2NH₃",
+    "formulaNote": "正向放热、气体分子数减少",
+    "controls": [
+      {
+        "id": "T",
+        "key": "T",
+        "type": "slider",
+        "label": "温度 T",
+        "min": 300,
+        "max": 700,
+        "step": 10,
+        "default": 450,
+        "unit": "K"
+      },
+      {
+        "id": "P",
+        "key": "P",
+        "type": "slider",
+        "label": "压强 P",
+        "min": 10,
+        "max": 300,
+        "step": 5,
+        "default": 100,
+        "unit": "atm"
+      }
+    ],
+    "telemetryScript": "const T=params.T, P=params.P; const t=T>450?'逆向':T<450?'正向':'平衡'; const p=P>100?'正向':P<100?'逆向':'平衡'; const net=(P-100)/200-(T-450)/250; return {values:[{label:'温度效应',value:t},{label:'压强效应',value:p},{label:'净移动',value:net>0.06?'正向':net<-0.06?'逆向':'接近平衡'}],formula:'N₂ + 3H₂ ⇌ 2NH₃',note:T>550?'高温加快反应但平衡逆向，需权衡':'正向放热且气体分子数减少',warn:T>550||P>260};",
+    "drawScript": "const {width:w,height:h,params:p,theme:T,draw:D}=api; const cx=w*0.5; D.label('N₂ + 3H₂ ⇌ 2NH₃',cx,62,{size:30,weight:700,color:T.ink}); D.label('正向放热，气体分子数减少',cx,96,{size:14,color:T.muted}); const cardW=Math.min(260,w*0.34); const cardH=84; const gap=24; const sx=(w-(cardW*2+gap))/2; const cardY=h-cardH-24; const y=Math.min(h*0.44,cardY-110); const x0=w*0.20; const x1=w*0.80; D.dashedLine(x0,y,x1,y,{stroke:T.line,width:2}); D.label('反应物',x0,y+30,{size:14,color:T.muted,align:'center'}); D.label('NH₃',x1,y+30,{size:14,color:T.muted,align:'center'}); const tEff=(450-p.T)/260; const pEff=(p.P-100)/220; const net=Math.max(-1,Math.min(1,pEff*0.95+tEff*0.95)); const kx=x0+(x1-x0)*(0.5+net*0.34); D.circle(kx,y,14,{fill:T.accent,stroke:T.bg,width:3}); D.label('平衡点',kx,y-34,{size:13,color:T.ink,align:'center'}); D.label('T↑ 逆向',w*0.32,y+64,{size:14,color:T.danger,align:'center'}); D.label('P↑ 正向',w*0.68,y+64,{size:14,color:T.accent,align:'center'}); D.rect(sx,cardY,cardW,cardH,{radius:16,fill:T.accentSoft,stroke:T.line}); D.rect(sx+cardW+gap,cardY,cardW,cardH,{radius:16,fill:T.accentSoft,stroke:T.line}); D.label('温度 T',sx+18,cardY+28,{size:14,color:T.muted,align:'left'}); D.label(p.T.toFixed(0)+' K',sx+18,cardY+60,{size:24,color:T.ink,align:'left'}); D.label(p.T>450?'逆向':p.T<450?'正向':'平衡',sx+cardW-18,cardY+60,{size:16,color:p.T>450?T.danger:T.accent,align:'right'}); D.label('压强 P',sx+cardW+gap+18,cardY+28,{size:14,color:T.muted,align:'left'}); D.label(p.P.toFixed(0)+' atm',sx+cardW+gap+18,cardY+60,{size:24,color:T.ink,align:'left'}); D.label(p.P>100?'正向':p.P<100?'逆向':'平衡',sx+cardW+gap+cardW-18,cardY+60,{size:16,color:p.P>100?T.accent:T.danger,align:'right'});"
+  },
+  "questionMeta": null
+}

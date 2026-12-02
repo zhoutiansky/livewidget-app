@@ -42,6 +42,7 @@ npm run dev          # http://127.0.0.1:5180
  &view=library|plaza             # 占位视图（第二轮填数据）
  &json=1                         # 直接打开 JSON 调试抽屉
  &cover=1                        # 封面采集模式：只渲染主白卡（隐藏顶栏/控件/Dock/遥测栏）
+ &preset=ammonia                 # 合成氨真题：卡片文字锚点回归样例（docs/generated/ammonia.json）
  &angle=35&mode=water2air        # 动态实验模板
  &variant=plant&compare=1        # 结构解剖模板
  &active=3                       # 时空叙事模板
@@ -57,6 +58,14 @@ npm run dev          # http://127.0.0.1:5180
 | 原题条件卡 | `questionMeta` 通过 `RailSlot` Context 注入 6 个 stage 的遥测栏（每个 stage 只多一行 `<RailFooter />`），`shrink-0 pt-5` 贴底，结构上不可能与 Dock 重叠 |
 | 小窗 | Web 端页内画中画（缩放克隆 Stage，`pointer-events:none`）；Electron 侧可接管 `window.__LW_PIP__ = { open, close, toggle, isOpen }` |
 | Design Tokens | `--shadow-dock-btn` / `--shadow-dock-input` / `--shadow-popover` 三组 iOS 悬浮阴影，统一 `#0F172A` 基底；画布 `#F6F7F9`、墨黑 `#111827`、发丝环 `rgba(15,23,42,0.07)`、卡片圆角 20 / 输入条 24 / 弹层 16 |
+
+## 第三棒：生成浮层 / 语音 / 画布绘制契约
+
+| 能力 | 实现 |
+| --- | --- |
+| 生成进度浮层 | `GenerationOverlay.jsx`：居中毛玻璃卡 + 旋转进度环 + `GENERATING LIVE WIDGET` 眉标 + 4 步编译节点 + 实时计时 + 取消。接口是一次性 POST（无 SSE），按真实耗时渐近推进（前 3 步 0~82%，第 4 步停在 96% 等返回），>18s 追加「正在深度推演并校验画布布局…」，成功即 240ms 淡出 |
+| 语音输入 | `lib/voice.js` 独立 Hook：Web Audio（getUserMedia + AnalyserNode）驱动 6 根实时声纹；SpeechRecognition（zh-CN / interim / continuous）负责转文字，**追加写入**而非覆盖；错误码逐条翻译（`network` / `not-allowed` / `audio-capture` / `no-speech`…）；stop / 出错 / 卸载都会 stop 全部 MediaStreamTrack 并 close AudioContext；`transcriber` 位置预留云端 ASR |
+| 画布绘制契约 | `draw.label / draw.text / draw.pill` 新增 `align: 'left' \| 'center' \| 'right'`（默认 center，锚点=文字中心）；每帧开始强制重置 `textAlign / textBaseline / globalAlpha / lineDash / shadow`；防重叠安全边距 10px → 3px（10px 会把 32px 行距的卡内两行误判为碰撞并整块下推） |
 
 ## 第二棒：预览 / 持久化 / 广场 / 封面
 
