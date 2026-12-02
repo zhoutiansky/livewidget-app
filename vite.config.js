@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
-import { handleGenerate, readDotEnv } from './server/livewidget.mjs';
+import { handleGenerate, handleAsr, handleMetrics, healthPayload, readDotEnv, send } from './server/livewidget.mjs';
 
 /**
  * 本地开发中间件：POST /api/generate
@@ -13,13 +13,17 @@ function livewidgetApi() {
     name: 'livewidget-api',
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
-        const url = (req.url || '').split('?')[0];
-        if (url !== '/api/generate') return next();
+        const url = (req.url || '/').split('?')[0];
+        if (!url.startsWith('/api/')) return next();
         const root = server.config.root;
         // 文件优先于 shell 环境变量，方便只改 .env.local
         const env = { ...process.env, ...readDotEnv(root) };
         try {
-          await handleGenerate({ req, res, env, root });
+          if (url === '/api/generate') return await handleGenerate({ req, res, env, root });
+          if (url === '/api/health') return send(res, 200, healthPayload({ env, root }));
+          if (url === '/api/metrics') return handleMetrics({ req, res, env });
+          if (url === '/api/asr') return handleAsr({ req, res, env });
+          return send(res, 404, { ok: false, code: 'NOT_FOUND', message: '未知接口' });
         } catch (e) {
           res.statusCode = 500;
           res.setHeader('Content-Type', 'application/json; charset=utf-8');

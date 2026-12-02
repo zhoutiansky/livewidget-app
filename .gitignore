@@ -3,10 +3,20 @@ node_modules/
 dist/
 .vite/
 
-# 密钥：绝不入仓
+# 密钥：绝不入仓（.env.example 例外，只放变量名与说明）
+.env
 .env.local
 .env.*.local
+*.pem
+*.key
+
+# 运行时数据（成本报表、截图缓存）
+data/
+*.jsonl
+.shots/
+.vercel/
 
 # 本地临时
-.vercel/
 *.log
+.DS_Store
+Thumbs.db

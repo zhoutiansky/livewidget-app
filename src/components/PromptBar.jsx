@@ -1,7 +1,7 @@
 import React from 'react';
 import CurriculumPicker from './CurriculumPicker.jsx';
 import VoiceWave from './VoiceWave.jsx';
-import { useVoiceInput } from '../lib/voice.js';
+import { useVoiceInput, cloudAsrReady, transcribeBlob } from '../lib/voice.js';
 import { IconVoice, IconArrowUp, IconStop } from '../lib/icons.jsx';
 
 /**
@@ -30,7 +30,20 @@ export default function PromptBar({
   const baseRef = React.useRef('');
   const home = variant === 'home';
 
+  /* 云端 ASR 可用时优先走 /api/asr，否则保持浏览器识别（同一套 UI 与错误提示） */
+  const [asrReady, setAsrReady] = React.useState(false);
+  React.useEffect(() => {
+    let alive = true;
+    cloudAsrReady().then((v) => {
+      if (alive) setAsrReady(v);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const voice = useVoiceInput({
+    transcriber: asrReady ? transcribeBlob : null,
     onText: React.useCallback(
       (text) => {
         const base = baseRef.current || '';

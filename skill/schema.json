@@ -1,0 +1,789 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://livewidget.dev/schema/teaching-widget-1.0.json",
+  "title": "LiveWidget Teaching Widget Contract",
+  "description": "灵境教具台 (LiveWidget) 教学 GenUI 单一契约：AI 只填数据，渲染器负责视觉。",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "template",
+    "meta",
+    "pedagogy",
+    "caption",
+    "data"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "template": {
+      "enum": [
+        "TimelineMapStage",
+        "InteractiveCanvasStage",
+        "AnatomyBlockStage"
+      ]
+    },
+    "meta": {
+      "$ref": "#/$defs/meta"
+    },
+    "pedagogy": {
+      "$ref": "#/$defs/pedagogy"
+    },
+    "caption": {
+      "$ref": "#/$defs/caption"
+    },
+    "data": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/timelineData"
+        },
+        {
+          "$ref": "#/$defs/canvasData"
+        },
+        {
+          "$ref": "#/$defs/anatomyData"
+        },
+        {
+          "$ref": "#/$defs/syntaxData"
+        },
+        {
+          "$ref": "#/$defs/flowData"
+        }
+      ]
+    },
+    "questionMeta": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "givens",
+            "ask"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "givens": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 4,
+              "items": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 30
+              }
+            },
+            "ask": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 60
+            },
+            "stripPrefix": {
+              "type": "string",
+              "maxLength": 30
+            },
+            "rawText": {
+              "type": "string",
+              "maxLength": 400
+            }
+          }
+        }
+      ],
+      "description": "真题审题锚点：仅真题/带设问时输出；概念课为 null"
+    }
+  },
+  "x-livewidget-semantics": [
+    "template 与 data.kind 必须一一对应：TimelineMapStage↔timeline；InteractiveCanvasStage↔refraction|unitCircle|programmable；AnatomyBlockStage↔anatomy|syntax|flow",
+    "节点 3–6 是推荐值；渲染器可承载 1–20，超过 7 个或单段间距 <110px 时曲线带自动切横向滚动",
+    "底部控件总数 = data.controls.length + data.modes.length <= 3",
+    "TimelineMapStage 的 nodes 按数组顺序连接成轨迹，emotion 必须与史实情绪走向一致",
+    "InteractiveCanvasStage: refraction/unitCircle 用 readouts；programmable 必须提供 drawScript + telemetryScript，readouts 由脚本产出",
+    "programmable 的 drawScript 只能通过 api（theme/draw/params）作画，禁止使用 window/document/fetch/eval 等宿主对象",
+    "syntax 的 blocks 必须按原句顺序排列，linkTo 指向被修饰的成分；main=true 的块构成主干",
+    "flow 的 edges 缺省时按 nodes 顺序连成链路；layout=cycle 时自动闭环",
+    "AnatomyBlockStage 仅在主题匹配内置矢量资产（真核细胞）时用 kind=anatomy；无资产时按学科降级为 syntax 或 flow，严禁编造解剖坐标"
+  ],
+  "$defs": {
+    "meta": {
+      "type": "object",
+      "required": [
+        "title",
+        "subject",
+        "accent"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 12,
+          "description": "大屏主标题：≤12 字，8 米可读，不加书名号前缀"
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 12,
+          "description": "学科：语文/数学/英语/物理/化学/生物/政治/历史/地理/信息/科学等任意 K12 学科"
+        },
+        "accent": {
+          "enum": [
+            "inkTeal",
+            "indigo",
+            "sage",
+            "terracotta"
+          ]
+        },
+        "grade": {
+          "enum": [
+            "小学",
+            "初中",
+            "高中",
+            "大学"
+          ]
+        }
+      }
+    },
+    "pedagogy": {
+      "type": "object",
+      "required": [
+        "keyPoint",
+        "misconceptions",
+        "variables"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "keyPoint": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 40
+        },
+        "misconceptions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 30
+          }
+        },
+        "variables": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16
+          }
+        }
+      }
+    },
+    "caption": {
+      "type": "object",
+      "required": [
+        "text",
+        "tone"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 56,
+          "description": "底部解析卡：渲染为严格 2 行，超出即裁切"
+        },
+        "tone": {
+          "enum": [
+            "insight",
+            "warning",
+            "hint"
+          ]
+        }
+      }
+    },
+    "control": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "label"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "type": {
+          "enum": [
+            "slider",
+            "select"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 12
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "step": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "default": {
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "maxLength": 4
+        },
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "required": [
+              "value",
+              "label"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 10
+              }
+            }
+          }
+        }
+      }
+    },
+    "mode": {
+      "type": "object",
+      "required": [
+        "id",
+        "label"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10
+        }
+      }
+    },
+    "readout": {
+      "type": "object",
+      "required": [
+        "id",
+        "label"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10
+        },
+        "unit": {
+          "type": "string",
+          "maxLength": 4
+        },
+        "digits": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        }
+      }
+    },
+    "timelineNode": {
+      "type": "object",
+      "required": [
+        "id",
+        "year",
+        "place",
+        "title",
+        "x",
+        "y",
+        "emotion",
+        "poem"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "year": {
+          "type": "string",
+          "pattern": "^(前[0-9]{1,4}|[0-9]{3,4})$"
+        },
+        "place": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 6
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 8
+        },
+        "x": {
+          "type": "number",
+          "minimum": 100,
+          "maximum": 900
+        },
+        "y": {
+          "type": "number",
+          "minimum": 60,
+          "maximum": 400
+        },
+        "emotion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "poem": {
+          "type": "object",
+          "required": [
+            "text",
+            "source"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 16
+            },
+            "source": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 12
+            }
+          }
+        }
+      }
+    },
+    "timelineData": {
+      "type": "object",
+      "required": [
+        "kind",
+        "nodes",
+        "curveLabel"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "timeline"
+        },
+        "curveLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 8
+        },
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/timelineNode"
+          }
+        }
+      }
+    },
+    "canvasData": {
+      "type": "object",
+      "required": [
+        "kind",
+        "formula"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "refraction",
+            "unitCircle",
+            "programmable"
+          ]
+        },
+        "formula": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "formulaNote": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "controls": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/control"
+          }
+        },
+        "modes": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/mode"
+          }
+        },
+        "readouts": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/readout"
+          }
+        },
+        "critical": {
+          "type": "object",
+          "required": [
+            "label",
+            "value",
+            "message"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "label": {
+              "type": "string",
+              "maxLength": 12
+            },
+            "value": {
+              "type": "number"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 6,
+              "maxLength": 40
+            }
+          }
+        },
+        "telemetryScript": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2400
+        },
+        "drawScript": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 7000
+        },
+        "canvasNote": {
+          "type": "string",
+          "maxLength": 40
+        }
+      }
+    },
+    "anatomyStructure": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "blurb",
+        "present"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "enum": [
+            "nucleus",
+            "mitochondrion",
+            "er",
+            "golgi",
+            "ribosome",
+            "lysosome",
+            "membrane",
+            "cellWall",
+            "chloroplast",
+            "vacuole"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 8
+        },
+        "blurb": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 34
+        },
+        "present": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "enum": [
+              "animal",
+              "plant"
+            ]
+          }
+        }
+      }
+    },
+    "anatomyData": {
+      "type": "object",
+      "required": [
+        "kind",
+        "variants",
+        "structures"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "anatomy"
+        },
+        "compare": {
+          "type": "boolean"
+        },
+        "variants": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "label"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "enum": [
+                  "animal",
+                  "plant"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 8
+              }
+            }
+          }
+        },
+        "structures": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/anatomyStructure"
+          }
+        }
+      }
+    },
+    "syntaxData": {
+      "type": "object",
+      "required": [
+        "kind",
+        "sentence",
+        "blocks"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "syntax"
+        },
+        "sentence": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160
+        },
+        "mode": {
+          "enum": [
+            "sentence",
+            "formula"
+          ]
+        },
+        "blocks": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "text",
+              "role"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 28
+              },
+              "role": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8
+              },
+              "main": {
+                "type": "boolean"
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 56
+              },
+              "linkTo": {
+                "type": "string",
+                "maxLength": 16
+              },
+              "linkLabel": {
+                "type": "string",
+                "maxLength": 10
+              }
+            }
+          }
+        },
+        "roles": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "label"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8
+              }
+            }
+          }
+        }
+      }
+    },
+    "flowData": {
+      "type": "object",
+      "required": [
+        "kind",
+        "nodes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "flow"
+        },
+        "layout": {
+          "enum": [
+            "cycle",
+            "linear",
+            "branch"
+          ]
+        },
+        "nodes": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "label"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 10
+              },
+              "sub": {
+                "type": "string",
+                "maxLength": 20
+              },
+              "lane": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 48
+              }
+            }
+          }
+        },
+        "edges": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 10
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -40,7 +40,31 @@ function createRecognizer() {
   return r;
 }
 
-export function useVoiceInput({ onText, onError, onStateChange } = {}) {
+/** 后端是否存在可用的云端 ASR（由 /api/health 的 features.asr 决定） */
+export async function cloudAsrReady() {
+  try {
+    const r = await fetch('/api/health', { headers: { accept: 'application/json' } });
+    if (!r.ok) return false;
+    const j = await r.json();
+    return !!j?.features?.asr;
+  } catch {
+    return false;
+  }
+}
+
+/** 把 MediaRecorder 录到的音频交给后端转写；失败时抛错由调用方降级 */
+export async function transcribeBlob(blob) {
+  const r = await fetch('/api/asr', {
+    method: 'POST',
+    headers: { 'Content-Type': blob.type || 'audio/webm' },
+    body: blob,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(j.message || `ASR 失败（${r.status}）`);
+  return String(j.text || '');
+}
+
+export function useVoiceInput({ onText, onError, onStateChange, transcriber = null } = {}) {
   const [listening, setListening] = React.useState(false);
   const [level, setLevel] = React.useState(0);
   const [seconds, setSeconds] = React.useState(0);
@@ -87,12 +111,39 @@ export function useVoiceInput({ onText, onError, onStateChange } = {}) {
         /* ignore */
       }
       R.recog = null;
+
+      /* 云端 ASR：先收尾录音再释放麦克风，然后把整段音频送去转写 */
+      const rec = R.recorder;
+      R.recorder = null;
+      if (rec && transcriber && rec.state !== 'inactive') {
+        try {
+          rec.stop();
+        } catch {
+          /* ignore */
+        }
+        const job = new Promise((resolve) => {
+          rec.onstop = () => {
+            const chunks = R.chunks || [];
+            R.chunks = [];
+            if (!chunks.length) return resolve('');
+            const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+            resolve(transcriber(blob));
+          };
+          setTimeout(() => resolve(''), 6000);
+        });
+        job
+          .then((text) => {
+            if (text) onText?.(String(text).trim(), { final: true });
+          })
+          .catch((e) => onError?.({ code: 'asr', message: `云端语音识别失败：${e.message}，可直接打字输入` }));
+      }
+
       releaseAudio();
       setListening(false);
       R.finalText = '';
       if (!silent) emitState('stopped');
     },
-    [releaseAudio],
+    [releaseAudio, transcriber, onText, onError],
   );
 
   // 卸载兜底：绝不把麦克风留在开启状态
@@ -119,6 +170,8 @@ export function useVoiceInput({ onText, onError, onStateChange } = {}) {
     const R = refs.current;
     R.stopping = false;
     R.finalText = '';
+    R.chunks = [];
+    R.recorder = null;
 
     /* ① 先拿麦克风电平 —— 这一步失败通常是权限/设备问题，直接给出精准提示 */
     try {
@@ -149,11 +202,35 @@ export function useVoiceInput({ onText, onError, onStateChange } = {}) {
         refs.current.raf = requestAnimationFrame(tick);
       };
       tick();
+
+      /* ①.5 配了云端 ASR 就先录音，停止时整段送去转写（比浏览器识别更准、也不依赖 Google 服务） */
+      if (transcriber && typeof MediaRecorder !== 'undefined') {
+        try {
+          const type = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '';
+          const rec = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream);
+          rec.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size) refs.current.chunks.push(ev.data);
+          };
+          rec.start(400);
+          R.recorder = rec;
+        } catch {
+          R.recorder = null; // 录不了就回退浏览器识别
+        }
+      }
     } catch (e) {
       const code = e?.name === 'NotAllowedError' ? 'not-allowed' : e?.name === 'NotFoundError' ? 'audio-capture' : 'audio-capture';
       releaseAudio();
       onError?.({ code, message: ERR_TEXT[code] || `麦克风打开失败：${e?.message || e?.name}` });
       return false;
+    }
+
+    /* ② 云端 ASR 已接管文字通道：跳过浏览器识别 */
+    if (R.recorder) {
+      setListening(true);
+      setSeconds(0);
+      R.timer = setInterval(() => setSeconds((v) => v + 1), 1000);
+      emitState('listening');
+      return true;
     }
 
     /* ② 再启语音识别 —— 出错只影响文字，不影响声纹 */

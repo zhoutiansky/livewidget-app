@@ -72,11 +72,31 @@ export async function openPage(cdp, { width = 1920, height = 1080, dpr = 1 } = {
     deviceScaleFactor: dpr,
     mobile: false,
   });
-  return { targetId, sessionId, send };
+  return { targetId, sessionId, send, size: { width, height, dpr } };
 }
 
 export async function goto(page, url, settleMs = 900) {
   await page.send('Page.navigate', { url });
+  /* 偶发：导航后设备度量覆盖丢失（窗口变成真实 2560 宽），整页缩放会跟着错，
+     表现为弹层跑到视口外。这里在页面就绪后自检并补一次覆盖。 */
+  const size = page.size || { width: 1920, height: 1080, dpr: 1 };
+  setTimeout(() => {
+    page
+      .send('Runtime.evaluate', { expression: 'window.innerWidth', returnByValue: true })
+      .then((r) => {
+        const w = Number(r?.result?.value);
+        if (w > 0 && Math.abs(w - size.width) > 1) {
+          return page.send('Emulation.setDeviceMetricsOverride', {
+            width: size.width,
+            height: size.height,
+            deviceScaleFactor: size.dpr,
+            mobile: false,
+          });
+        }
+        return null;
+      })
+      .catch(() => {});
+  }, 60);
   const deadline = Date.now() + 10000;
   while (Date.now() < deadline) {
     try {

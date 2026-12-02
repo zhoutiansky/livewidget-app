@@ -563,17 +563,39 @@ if (resizeTest) {
 const GEN = 'D:/agent工作区/livewidget-sandbox/docs/generated';
 
 async function injectWidget(widget) {
-  await goto(page, `${BASE}?preset=sushi&json=1`, 1000);
-  await sleep(320);
-  await evaluate(
-    page,
-    `(() => { const ta=document.querySelector('textarea'); const set=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;
-      set.call(ta, ${JSON.stringify(JSON.stringify(widget))}); ta.dispatchEvent(new Event('input',{bubbles:true})); })()`,
-  );
-  const ap = await J(`(() => { const b=[...document.querySelectorAll('button')].find(x=>x.textContent.includes('校验并渲染')); const r=b.getBoundingClientRect(); return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2}); })()`);
-  await click(page, ap.x, ap.y);
-  await sleep(900);
-  return evaluate(page, `document.querySelector('h1') ? document.querySelector('h1').textContent.trim() : ''`);
+  const titleNow = () => evaluate(page, `document.querySelector('h1') ? document.querySelector('h1').textContent.trim() : ''`);
+  /* 弹层动画期间按钮位置会移动，点到空处就会静默失败；
+     这里等坐标连续两帧不变再点，并在标题未变化时重试一次 */
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    await goto(page, `${BASE}?preset=sushi&json=1`, 1000);
+    await sleep(360);
+    await evaluate(
+      page,
+      `(() => { const ta=document.querySelector('textarea'); if (!ta) return;
+        const set=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;
+        set.call(ta, ${JSON.stringify(JSON.stringify(widget))}); ta.dispatchEvent(new Event('input',{bubbles:true})); })()`,
+    );
+    let last = null;
+    for (let i = 0; i < 14; i += 1) {
+      const p = await J(`(() => {
+        const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('校验并渲染'));
+        if (!b) return 'null';
+        const r = b.getBoundingClientRect();
+        return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+      })()`);
+      if (!p) break;
+      if (last && Math.abs(p.x - last.x) < 0.5 && Math.abs(p.y - last.y) < 0.5) {
+        await click(page, p.x, p.y);
+        break;
+      }
+      last = p;
+      await sleep(80);
+    }
+    await sleep(900);
+    const t = await titleNow();
+    if (t === widget.meta.title) return t;
+  }
+  return titleNow();
 }
 
 for (const key of ['heart', 'syntax']) {
@@ -792,8 +814,21 @@ const toastCenter = async (label) => {
   })()`);
 };
 await goto(page, `${BASE}?preset=sushi`, 1200);
-await clickByText('刷新');
-const toastTeach = await toastCenter('teach');
+const clickReset = async () => {
+  const pos = await J(`(() => {
+    const b = document.querySelector('[data-testid="dock-reset"]');
+    if (!b) return 'null';
+    const r = b.getBoundingClientRect();
+    return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+  })()`);
+  if (pos) await click(page, pos.x, pos.y);
+  return pos;
+};
+let toastTeach = null;
+for (let attempt = 0; attempt < 2 && !toastTeach; attempt += 1) {
+  await clickReset();
+  toastTeach = await toastCenter('teach');
+}
 assert(toastTeach !== null, '[对抗7] 教具页 Toast 出现');
 assert(toastTeach && toastTeach.drift <= 2, '[对抗7] 教具页 Toast 水平居中（≤2px）', toastTeach && toastTeach.drift);
 assert(toastTeach && toastTeach.hostPosition === 'fixed', '[对抗7] Toast 使用 fixed 挂载容器', toastTeach && toastTeach.hostPosition);

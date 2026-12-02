@@ -1,11 +1,14 @@
 {
   "name": "livewidget-sandbox",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "description": "LiveWidget 灵境教具台 — 大屏 GenUI 教学模板可视化验证沙盒",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5180",
+    "start": "NODE_ENV=production node server/livewidget.mjs",
+    "start:prod": "node server/livewidget.mjs",
+    "skill:sync": "node scripts/sync-skill.mjs",
     "build": "vite build",
     "preview": "vite preview --port 5181",
     "offline": "node scripts/serve.mjs",

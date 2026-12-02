@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "1.0",
+  "template": "InteractiveCanvasStage",
+  "meta": {
+    "title": "光的折射与全反射",
+    "subject": "物理",
+    "accent": "indigo",
+    "grade": "高中"
+  },
+  "pedagogy": {
+    "keyPoint": "光从光密介质射向光疏介质时，入射角超过临界角就会发生全反射。",
+    "misconceptions": ["以为折射角总等于入射角", "以为光从水中射出一定会出水"],
+    "variables": ["入射角 θ₁", "介质组合"]
+  },
+  "caption": {
+    "text": "把入射角推过 48.8°，折射光消失、只剩反射光——全反射发生了。",
+    "tone": "insight"
+  },
+  "data": {
+    "kind": "refraction",
+    "formula": "n₁·sin θ₁ = n₂·sin θ₂",
+    "formulaNote": "斯涅尔定律",
+    "controls": [
+      {
+        "id": "angle",
+        "type": "slider",
+        "label": "入射角 θ₁",
+        "min": 0,
+        "max": 89,
+        "step": 0.5,
+        "default": 35,
+        "unit": "°"
+      }
+    ],
+    "modes": [
+      { "id": "air2water", "label": "空气 → 水" },
+      { "id": "water2air", "label": "水 → 空气" }
+    ],
+    "readouts": [
+      { "id": "theta1", "label": "入射角", "unit": "°", "digits": 1 },
+      { "id": "theta2", "label": "折射角", "unit": "°", "digits": 1 },
+      { "id": "critical", "label": "临界角", "unit": "°", "digits": 1 },
+      { "id": "n2", "label": "折射率 n", "unit": "", "digits": 2 }
+    ],
+    "critical": {
+      "label": "临界角",
+      "value": 48.8,
+      "message": "超过临界角，折射光消失，光全部反射回水中"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+node_modules
+dist
+.vite
+.git
+.gitignore
+data
+.shots
+docs/screenshots
+docs/generated
+*.log
+.env
+.env.local
+.env.*.local

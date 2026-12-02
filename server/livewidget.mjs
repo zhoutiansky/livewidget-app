@@ -4,10 +4,13 @@
  *
  * 安全约定：DEEPSEEK_API_KEY 只在此文件读取，永不下发到浏览器。
  */
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { validateWidget } from '../../livewidget-pedagogy-skill/scripts/contract.mjs';
 import { dedupeById, resolveTree } from '../src/lib/graph.js';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { getLimiter } from './limits.mjs';
+import { getMetrics } from './metrics.mjs';
 
 const DEFAULTS = {
   baseUrl: 'https://api.deepseek.com',
@@ -213,6 +216,25 @@ function normalizeGraphs(widget, repairs) {
   return widget;
 }
 
+/**
+ * 解析 Skill 目录：SKILL_DIR 环境变量 → 仓库内 skill/（部署用）→ 同级目录（本地开发）
+ * @returns {string}
+ */
+export function resolveSkillDir(root, env = {}) {
+  const candidates = [];
+  if (env.SKILL_DIR) candidates.push(resolve(env.SKILL_DIR));
+  candidates.push(join(root, 'skill'));
+  candidates.push(resolve(root, '..', 'livewidget-pedagogy-skill'));
+  for (const dir of candidates) {
+    try {
+      if (statSync(join(dir, 'SKILL.md')).isFile()) return dir;
+    } catch {
+      /* 继续试下一个 */
+    }
+  }
+  return candidates[candidates.length - 1];
+}
+
 export function readSkill(skillDir) {
   return {
     skill: readFileSync(join(skillDir, 'SKILL.md'), 'utf8'),
@@ -315,7 +337,43 @@ async function callModel({ apiKey, baseUrl, model, messages }) {
 
 /* ────────────────────────── 主处理 ────────────────────────── */
 
+/** 从响应体里挑出 token 用量（成功路径在顶层，失败路径在 attempts[] 里） */
+function pickUsage(payload) {
+  if (payload && payload.usage && typeof payload.usage === 'object') return payload.usage;
+  const attempts = (payload && payload.attempts) || [];
+  const sum = { prompt_tokens: 0, completion_tokens: 0 };
+  for (const a of attempts) {
+    if (a && a.usage) {
+      sum.prompt_tokens += Number(a.usage.prompt_tokens) || 0;
+      sum.completion_tokens += Number(a.usage.completion_tokens) || 0;
+    }
+  }
+  return sum;
+}
+
 export function send(res, status, payload) {
+  const ctx = res.__lwCtx;
+  if (ctx && ctx.metrics) {
+    ctx.metrics = false; // 一次请求只落一行
+    const usage = pickUsage(payload);
+    const widget = payload && payload.widget;
+    try {
+      getLimiter(ctx.env).addTokens(usage);
+      getMetrics(ctx.env).record({
+        ms: Date.now() - ctx.t0,
+        subject: widget?.meta?.subject || null,
+        kind: widget?.data?.kind || null,
+        prompt_tokens: Number(usage.prompt_tokens) || 0,
+        completion_tokens: Number(usage.completion_tokens) || 0,
+        retried: ((payload && payload.attempts) || []).length > 1,
+        ok: !!(payload && payload.ok),
+        code: (payload && payload.code) || ((payload && payload.ok) ? 'OK' : 'ERROR'),
+        status,
+      });
+    } catch {
+      /* 埋点绝不拖垮主流程 */
+    }
+  }
   const body = JSON.stringify(payload);
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -382,12 +440,165 @@ export function classifyOutOfScope(prompt) {
   return null;
 }
 
+/** 取客户端 IP：兼容 Cloudflare / Zeabur / Railway / Nginx 反代 */
+export function clientIp(req) {
+  const h = req.headers || {};
+  const fwd = String(h['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || h['x-real-ip'] || h['cf-connecting-ip'] || req.socket?.remoteAddress || 'unknown';
+}
+
+function safeHost(url) {
+  try {
+    return new URL(String(url)).host;
+  } catch {
+    return '(invalid)';
+  }
+}
+
+let pkgVersion = null;
+function readVersion(root) {
+  if (pkgVersion) return pkgVersion;
+  try {
+    pkgVersion = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version || '0.0.0';
+  } catch {
+    pkgVersion = '0.0.0';
+  }
+  return pkgVersion;
+}
+
+/** GET /api/health：状态 + 版本 + 模型配置（只暴露"是否配置"，绝不返回 Key） */
+export function healthPayload({ env, root }) {
+  const cfg = resolveConfig(env);
+  const limiter = getLimiter(env);
+  const metrics = getMetrics(env);
+  return {
+    ok: true,
+    service: 'livewidget',
+    version: readVersion(root),
+    phase: 'phase1-freeze',
+    uptime: Math.round(process.uptime()),
+    node: process.version,
+    env: process.env.NODE_ENV || 'development',
+    model: { configured: !!cfg.apiKey, model: cfg.model, baseUrlHost: safeHost(cfg.baseUrl) },
+    features: {
+      asr: !!(env.ASR_ENDPOINT && env.ASR_API_KEY),
+      metrics: true,
+      limits: true,
+    },
+    limits: limiter.config,
+    usage: limiter.stats(),
+    metrics: { jsonl: !!metrics.file, buffered: metrics.summary().total },
+  };
+}
+
+/** GET /api/metrics?token=xxx：受保护的成本报表（token 未配置则该接口关闭） */
+export function handleMetrics({ req, res, env }) {
+  const expect = String(env.METRICS_TOKEN || '').trim();
+  let token = '';
+  try {
+    token = new URL(req.url || '/', 'http://localhost').searchParams.get('token') || '';
+  } catch {
+    token = '';
+  }
+  if (!token) token = String(req.headers?.['x-metrics-token'] || '');
+  if (!expect) {
+    return send(res, 503, { ok: false, code: 'METRICS_DISABLED', message: '未配置 METRICS_TOKEN，报表接口已关闭' });
+  }
+  if (token !== expect) {
+    return send(res, 401, { ok: false, code: 'UNAUTHORIZED', message: 'token 不正确' });
+  }
+  let limit = 200;
+  try {
+    limit = Number(new URL(req.url || '/', 'http://localhost').searchParams.get('limit')) || 200;
+  } catch {
+    limit = 200;
+  }
+  const metrics = getMetrics(env);
+  return send(res, 200, {
+    ok: true,
+    summary: metrics.summary(),
+    limits: getLimiter(env).stats(),
+    jsonl: metrics.file || null,
+    rows: metrics.list(limit),
+  });
+}
+
+const MAX_AUDIO = 8 * 1024 * 1024;
+
+/**
+ * POST /api/asr：云端语音识别骨架。
+ * 已配置 ASR_ENDPOINT + ASR_API_KEY 时，把音频原样转发给提供方；
+ * 未配置时返回 501，前端自动回退浏览器识别（不阻塞任何操作）。
+ */
+export async function handleAsr({ req, res, env }) {
+  if (req.method !== 'POST') return send(res, 405, { ok: false, code: 'METHOD', message: '只接受 POST' });
+  const endpoint = String(env.ASR_ENDPOINT || '').trim();
+  const key = String(env.ASR_API_KEY || '').trim();
+  const lang = String(env.ASR_LANG || 'zh-CN');
+
+  const chunks = [];
+  let size = 0;
+  for await (const c of req) {
+    size += c.length;
+    if (size > MAX_AUDIO) {
+      return send(res, 413, { ok: false, code: 'TOO_LARGE', message: '录音超过 8MB，请缩短说话时长' });
+    }
+    chunks.push(c);
+  }
+  const audio = Buffer.concat(chunks);
+  if (!audio.length) return send(res, 400, { ok: false, code: 'EMPTY_AUDIO', message: '没有收到音频数据' });
+
+  if (!endpoint || !key) {
+    return send(res, 501, {
+      ok: false,
+      code: 'ASR_UNAVAILABLE',
+      message: '云端语音识别尚未配置，将继续使用浏览器识别或手动输入。',
+    });
+  }
+
+  try {
+    const upstream = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${key}`,
+        'Content-Type': req.headers['content-type'] || 'audio/webm',
+        'X-ASR-Lang': lang,
+      },
+      body: audio,
+      signal: AbortSignal.timeout(30000),
+    });
+    const text = await upstream.text();
+    if (!upstream.ok) {
+      return send(res, 502, { ok: false, code: 'ASR_UPSTREAM', message: `语音服务返回 ${upstream.status}`, detail: text.slice(0, 200) });
+    }
+    let parsed = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = null;
+    }
+    const transcript = parsed?.text || parsed?.result?.[0] || (typeof parsed === 'string' ? parsed : '') || text.trim();
+    return send(res, 200, { ok: true, text: String(transcript || '').slice(0, 600), provider: env.ASR_PROVIDER || 'custom' });
+  } catch (e) {
+    return send(res, 502, { ok: false, code: 'ASR_UPSTREAM', message: `语音服务不可达：${e.message}` });
+  }
+}
+
 export async function handleGenerate({ req, res, env, root }) {
   if (req.method === 'OPTIONS') return send(res, 204, {});
   if (req.method !== 'POST') return send(res, 405, { ok: false, code: 'METHOD', message: '只接受 POST' });
 
   const cfg = resolveConfig(env);
   const envPath = join(root, '.env.local');
+
+  /* 防刷：按 IP 的分钟/小时窗口 + 全站日额度熔断（阈值见环境变量） */
+  const ip = clientIp(req);
+  const gate = getLimiter(env).check(ip);
+  if (!gate.ok) {
+    if (gate.retryAfter) res.setHeader('Retry-After', String(gate.retryAfter));
+    return send(res, 429, { ok: false, code: gate.code, message: gate.message, retryAfter: gate.retryAfter || null });
+  }
+  res.__lwCtx = { t0: Date.now(), ip, env, metrics: true };
 
   const body = await readBody(req);
   if (body.__parseError) return send(res, 400, { ok: false, code: 'BAD_JSON', message: '请求体不是合法 JSON' });
@@ -419,7 +630,7 @@ export async function handleGenerate({ req, res, env, root }) {
   let skill;
   let schema;
   try {
-    ({ skill, schema } = readSkill(resolve(root, '..', 'livewidget-pedagogy-skill')));
+    ({ skill, schema } = readSkill(resolveSkillDir(root, env)));
   } catch (e) {
     return send(res, 500, { ok: false, code: 'SKILL_MISSING', message: `读取 Skill 失败：${e.message}` });
   }
@@ -440,6 +651,8 @@ export async function handleGenerate({ req, res, env, root }) {
     }
     return errs;
   };
+
+  getLimiter(env).consumeDaily();
 
   const attempts = [];
   let feedback = '';
@@ -501,7 +714,6 @@ export async function handleGenerate({ req, res, env, root }) {
         ok: result.ok,
         repairs: result.repairs,
         errors: result.ok ? [] : result.errors.slice(0, 8),
-        usage,
       });
 
       if (result.ok) {
@@ -544,8 +756,22 @@ export async function handleGenerate({ req, res, env, root }) {
   return send(res, 422, {
     ok: false,
     code: 'CONTRACT_FAIL',
-    message: '模型两次输出都未通过契约校验，已拒绝渲染（宁可不显示，也不出错乱的画面）。',
+    message: '这个想法暂时超出了当前画布的呈现范围，换个更具体的知识点或拆小一点试试。',
     errors: attempts[attempts.length - 1]?.errors || [],
     attempts,
   });
+}
+
+
+/* ────────────────────────── 直接执行 = 生产服务 ────────────────────────── */
+
+const entry = process.argv[1];
+if (entry && pathToFileURL(entry).href === import.meta.url) {
+  import('./main.mjs')
+    .then(({ startProductionServer }) => startProductionServer({ root: resolve(fileURLToPath(new URL('.', import.meta.url)), '..') }))
+    .catch((e) => {
+      // eslint-disable-next-line no-console
+      console.error('[livewidget] 启动失败:', e);
+      process.exit(1);
+    });
 }

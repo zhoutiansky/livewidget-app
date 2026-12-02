@@ -1,0 +1,43 @@
+{
+  "schemaVersion": "1.0",
+  "template": "AnatomyBlockStage",
+  "meta": {
+    "title": "心脏与血液循环",
+    "subject": "生物",
+    "accent": "sage",
+    "grade": "初中"
+  },
+  "pedagogy": {
+    "keyPoint": "血液沿「右心→肺→左心→全身」单向循环，瓣膜保证不倒流。",
+    "misconceptions": ["以为左右心相通", "把体循环与肺循环混为一条"],
+    "variables": ["当前节点"]
+  },
+  "caption": {
+    "text": "点任一节点可高亮其上下游路径，也可用底部按钮逐步推演。",
+    "tone": "hint"
+  },
+  "data": {
+    "kind": "flow",
+    "layout": "cycle",
+    "nodes": [
+      { "id": "ra", "label": "右心房", "sub": "收静脉血", "note": "上下腔静脉回流至此" },
+      { "id": "rv", "label": "右心室", "sub": "泵向肺", "note": "收缩把血送入肺动脉" },
+      { "id": "pa", "label": "肺动脉", "sub": "去肺", "note": "肺循环起点，运输静脉血" },
+      { "id": "lung", "label": "肺", "sub": "气体交换", "note": "血液在此释放二氧化碳、结合氧" },
+      { "id": "pv", "label": "肺静脉", "sub": "回左心", "note": "唯一运送动脉血的静脉" },
+      { "id": "la", "label": "左心房", "sub": "收动脉血", "note": "肺静脉回流至此" },
+      { "id": "lv", "label": "左心室", "sub": "泵向全身", "note": "壁最厚，体循环起点" },
+      { "id": "body", "label": "全身组织", "sub": "供氧", "note": "毛细血管处完成物质交换" }
+    ],
+    "edges": [
+      { "from": "ra", "to": "rv" },
+      { "from": "rv", "to": "pa", "label": "肺循环" },
+      { "from": "pa", "to": "lung" },
+      { "from": "lung", "to": "pv" },
+      { "from": "pv", "to": "la" },
+      { "from": "la", "to": "lv" },
+      { "from": "lv", "to": "body", "label": "体循环" },
+      { "from": "body", "to": "ra" }
+    ]
+  }
+}

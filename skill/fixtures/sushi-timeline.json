@@ -1,0 +1,85 @@
+{
+  "schemaVersion": "1.0",
+  "template": "TimelineMapStage",
+  "meta": {
+    "title": "苏轼行迹与情绪图谱",
+    "subject": "语文",
+    "accent": "terracotta",
+    "grade": "高中"
+  },
+  "pedagogy": {
+    "keyPoint": "苏轼的豁达不是天生乐观，而是屡贬之后主动重构意义的结果。",
+    "misconceptions": ["把豁达误解为一直开心、没有痛苦", "认为豁达来自顺境中的自信"],
+    "variables": ["时间线位置"]
+  },
+  "caption": {
+    "text": "曲线在黄州触底、儋州回升——豁达不是天生的，是被一次次贬谪逼出来的。",
+    "tone": "insight"
+  },
+  "data": {
+    "kind": "timeline",
+    "curveLabel": "情绪张力",
+    "nodes": [
+      {
+        "id": "n1",
+        "year": "1057",
+        "place": "汴京",
+        "title": "进士及第",
+        "x": 560,
+        "y": 136,
+        "emotion": 76,
+        "poem": { "text": "罪疑惟轻，功疑惟重", "source": "《刑赏忠厚之至论》" }
+      },
+      {
+        "id": "n2",
+        "year": "1061",
+        "place": "渑池",
+        "title": "赴凤翔任",
+        "x": 430,
+        "y": 235,
+        "emotion": 64,
+        "poem": { "text": "人生到处知何似", "source": "《和子由渑池怀旧》" }
+      },
+      {
+        "id": "n3",
+        "year": "1076",
+        "place": "密州",
+        "title": "知密州",
+        "x": 800,
+        "y": 152,
+        "emotion": 55,
+        "poem": { "text": "但愿人长久，千里共婵娟", "source": "《水调歌头》" }
+      },
+      {
+        "id": "n4",
+        "year": "1082",
+        "place": "黄州",
+        "title": "乌台贬黄州",
+        "x": 640,
+        "y": 296,
+        "emotion": 24,
+        "poem": { "text": "一蓑烟雨任平生", "source": "《定风波》" }
+      },
+      {
+        "id": "n5",
+        "year": "1096",
+        "place": "惠州",
+        "title": "再贬惠州",
+        "x": 790,
+        "y": 360,
+        "emotion": 58,
+        "poem": { "text": "不辞长作岭南人", "source": "《惠州一绝》" }
+      },
+      {
+        "id": "n6",
+        "year": "1100",
+        "place": "儋州",
+        "title": "遇赦北归",
+        "x": 620,
+        "y": 396,
+        "emotion": 88,
+        "poem": { "text": "兹游奇绝冠平生", "source": "《六月二十日夜渡海》" }
+      }
+    ]
+  }
+}
