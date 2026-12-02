@@ -839,6 +839,25 @@ const toastHome = await toastCenter('home');
 assert(toastHome !== null, '[对抗7] 首页 Toast 出现');
 assert(toastHome && toastHome.drift <= 2, '[对抗7] 首页 Toast 水平居中（≤2px）', toastHome && toastHome.drift);
 
+/* ══════════ 15. 对抗门禁：弹层严格居中（rise 动画不得覆盖居中位移） ══════════ */
+await goto(page, `${BASE}?preset=sushi&json=1`, 1200);
+await sleep(520);
+const sheetGeo = await J(`(() => {
+  const ta = document.querySelector('textarea');
+  const panel = ta && ta.closest('.rise');
+  if (!panel) return 'null';
+  const r = panel.getBoundingClientRect();
+  return JSON.stringify({
+    drift: +Math.abs((r.left + r.right) / 2 - window.innerWidth / 2).toFixed(2),
+    left: Math.round(r.left),
+    right: Math.round(r.right),
+    vw: window.innerWidth,
+  });
+})()`);
+assert(sheetGeo !== null, '[对抗8] JSON 抽屉可打开');
+assert(sheetGeo && sheetGeo.drift <= 2, '[对抗8] JSON 抽屉水平居中（≤2px）', sheetGeo && sheetGeo.drift);
+assert(sheetGeo && sheetGeo.left >= 0 && sheetGeo.right <= sheetGeo.vw, '[对抗8] 抽屉不越出视口', sheetGeo);
+
 /* ══════════ 7. 全局溢出与日志 ══════════ */
 const sc = await globalScroll();
 assert(sc.sh === 1080, '页面无纵向溢出（scrollHeight = 1080）', sc);
