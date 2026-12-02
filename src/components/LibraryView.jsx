@@ -142,6 +142,7 @@ export default function LibraryView({ items, onOpen, onRename, onDelete, onGoHom
                 kind={it.cover?.kind || it.kind}
                 accent={it.cover?.accent || 'inkTeal'}
                 coverKey={COVER_KEY_BY_TITLE[it.title]}
+                thumb={it.thumb || undefined}
                 theme={theme}
                 footnote={timeAgo(it.updatedAt)}
                 onOpen={() => onOpen(it)}

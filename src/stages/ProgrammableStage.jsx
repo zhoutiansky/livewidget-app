@@ -250,7 +250,12 @@ function makeDraw(ctx, api) {
       ctx.lineTo(bx, by);
       ctx.stroke();
       ctx.restore();
-      arrowHead(bx, by, Math.atan2(by - ay, bx - ax), o.stroke, opts.head);
+      // 箭头头部按「线宽 / 箭头长度」双重钳位：短粗箭头不许糊成一团
+      const len = Math.hypot(bx - ax, by - ay);
+      const wanted = Math.max(5, o.width * 1.1);
+      const capped = Math.min(num(opts.head, 10), Math.max(6, o.width * 2.2), len * 0.45);
+      const headSize = Math.min(Math.max(wanted, capped), Math.max(4, len * 0.6));
+      arrowHead(bx, by, Math.atan2(by - ay, bx - ax), o.stroke, headSize);
     },
     circle(x, y, r, opts = {}) {
       const o = base(opts);
@@ -704,11 +709,15 @@ export default function ProgrammableStage({ model, state }) {
               <div className="text-[13px]" style={{ color: 'var(--ink-3)' }}>
                 {v.label}
               </div>
+              {/* 文本型指标字号固定：常态 / 高亮 / 临界只改颜色，避免拖动时排版跳动 */}
               <div
-                className="num mt-1 font-semibold leading-none"
+                className="num mt-1 font-semibold"
+                data-telemetry-value
                 style={{
-                  fontSize: String(v.value).length > 4 ? 20 : 30,
-                  color: telemetry.warn ? 'var(--warn)' : 'var(--ink)' ,
+                  fontSize: 26,
+                  lineHeight: '1.15',
+                  fontVariantNumeric: 'tabular-nums',
+                  color: telemetry.warn ? 'var(--warn)' : 'var(--ink)',
                 }}
               >
                 {String(v.value)}

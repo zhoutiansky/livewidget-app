@@ -344,6 +344,44 @@ function normAnchor(v) {
   return grade && subject ? { grade, subject } : null;
 }
 
+/**
+ * 判断输入是否天然无法变成课堂教具。
+ * 只拦"私人事务 / 明显乱码"，不拦学科转化（贪吃蛇→队列、午餐→营养搭配 都要放行）。
+ * @returns {string|null} 命中时返回给用户看的温和提示
+ */
+export function classifyOutOfScope(prompt) {
+  const text = String(prompt || '').trim();
+  const compact = text.replace(/\s+/g, '');
+
+  // 1) 纯乱码：没有汉字 / 数字，且拉丁串不像一个词
+  const hasCjk = /[\u4e00-\u9fa5]/.test(compact);
+  const hasDigit = /\d/.test(compact);
+  const vowels = (compact.match(/[aeiouAEIOU]/g) || []).length;
+  const consonantRun = Math.max(0, ...(compact.match(/[bcdfghjklmnpqrstvwxzBCDFGHJKLMNPQRSTVWXZ]+/g) || []).map((s) => s.length));
+  // 像一个真词：元音 ≥ 3 个，且没有 5 连辅音
+  const looksLikeWord = vowels >= 3 && consonantRun < 5;
+  if (!hasCjk && !hasDigit && /^[a-zA-Z]+$/.test(compact) && !looksLikeWord) {
+    return '这段内容我没读懂。可以写一句具体的知识点，比如「浮力与排开体积的关系」？';
+  }
+  if (!hasCjk && !hasDigit && !looksLikeWord && compact.length >= 3) {
+    return '这段内容我没读懂。可以写一句具体的知识点，比如「浮力与排开体积的关系」？';
+  }
+
+  // 2) 私人事务 / 非教学内容
+  const privateTasks = /(辞职信|辞职报告|请假条|简历|求职信|情书|表白|道歉信|购物清单|菜谱|财务报销|周报|年终总结|合同|起诉状|剧本杀|抖音文案|小红书文案)/;
+  if (privateTasks.test(compact)) {
+    return '这属于个人事务，不是课堂讲解内容。想练写作的话，可以换成「书信体范文的格式与礼仪」这样的知识点。';
+  }
+
+  // 3) 与教学完全无关的对话诉求
+  const chatOnly = /^(你好|你是谁|在吗|测试|test|hello|hi|随便|再来一次|继续)$/i;
+  if (chatOnly.test(compact)) {
+    return '我在。写一个具体的知识点，我就能把它变成可拖动的课堂教具。';
+  }
+
+  return null;
+}
+
 export async function handleGenerate({ req, res, env, root }) {
   if (req.method === 'OPTIONS') return send(res, 204, {});
   if (req.method !== 'POST') return send(res, 405, { ok: false, code: 'METHOD', message: '只接受 POST' });
@@ -356,6 +394,17 @@ export async function handleGenerate({ req, res, env, root }) {
 
   const prompt = String(body.prompt || '').trim();
   if (!prompt) return send(res, 400, { ok: false, code: 'EMPTY_PROMPT', message: '请先写一句教学需求' });
+
+  /* 边界引导：明显不属于"可以被老师搬进教室讲解"的输入，直接温和拒绝，
+     不做无谓的模型重试（重试只会把错误拖成 30 秒后的一句生硬提示） */
+  const boundary = classifyOutOfScope(prompt);
+  if (boundary) {
+    return send(res, 422, {
+      ok: false,
+      code: 'OUT_OF_SCOPE',
+      message: boundary,
+    });
+  }
 
   if (!cfg.apiKey) {
     return send(res, 400, {

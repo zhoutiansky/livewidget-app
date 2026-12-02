@@ -14,6 +14,7 @@ export default function WidgetCard({
   kind = 'timeline',
   accent = 'inkTeal',
   coverKey,
+  thumb,
   theme = 'paper',
   footnote,
   badge,
@@ -25,7 +26,8 @@ export default function WidgetCard({
   dataAttrs = {},
 }) {
   const [hover, setHover] = React.useState(false);
-  const coverSrc = coverKey ? `/covers/${coverKey}${theme === 'board' ? '-dark' : ''}.webp` : undefined;
+  /* 优先用真实缩略图（生成时抓帧），其次静态封面，最后回退结构矢量图 */
+  const coverSrc = thumb || (coverKey ? `/covers/${coverKey}${theme === 'board' ? '-dark' : ''}.webp` : undefined);
   const [imgOk, setImgOk] = React.useState(true);
   React.useEffect(() => {
     setImgOk(true);

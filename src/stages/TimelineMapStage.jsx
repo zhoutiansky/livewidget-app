@@ -252,7 +252,10 @@ export function Stage({ model, state, setState }) {
             </>
           )}
 
-          <div className={scrollMode ? 'lw-hscroll overflow-x-auto overflow-y-hidden' : ''}>
+          <div
+            className={scrollMode ? 'lw-hscroll overflow-x-auto overflow-y-hidden' : ''}
+            style={scrollMode ? { paddingInline: 26 } : undefined}
+          >
             <div style={{ minWidth: trackMin }}>
               {/* 折线层：固定逻辑坐标 + 非等比拉伸，只有线，没有文字 */}
               <div className="relative" style={{ height: 92 }}>
@@ -352,7 +355,7 @@ export function Controls({ model, state, setState }) {
     <div className="flex h-full w-full items-center gap-10">
       <div className="flex shrink-0 flex-col gap-1">
         <span className="label-xs">时间轴</span>
-        <span className="num text-[24px] font-medium" style={{ color: 'var(--ink)' }}>
+        <span className="num text-[24px] font-medium" style={{ color: 'var(--ink)' }} title={nodes[active] ? `${nodes[active].year} 年` : ''}>
           {nodes[active] ? nodes[active].year : '—'}
         </span>
       </div>

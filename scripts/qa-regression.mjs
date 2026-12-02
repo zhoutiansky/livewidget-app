@@ -746,6 +746,64 @@ assert(wordFit !== null, '[对抗5] 长难句卡片可定位');
 assert(wordFit && wordFit.fits, '「encouragement」整词可容纳（卡片内宽 ≥ 单词宽度）', wordFit && { innerW: wordFit.innerW, wordW: wordFit.wordW });
 assert(wordFit && wordFit.wordBreak === 'normal', '[对抗5] 卡片未启用 break-all 类强制断词', wordFit && wordFit.wordBreak);
 
+/* ══════════ 13. 对抗门禁：连续参数滑块手柄可见（作用域隔离） ══════════ */
+await goto(page, `${BASE}?preset=refraction`, 1200);
+const sliderProbe = await J(`(() => {
+  const input = document.querySelector('.lw-slider input[type="range"]');
+  const axis = document.querySelector('.lw-axis__input');
+  const rules = [];
+  for (const sheet of document.styleSheets) {
+    let list = [];
+    try { list = [...sheet.cssRules]; } catch (e) { continue; }
+    for (const r of list) if (r.selectorText) rules.push({ sel: r.selectorText, style: r.style });
+  }
+  const find = (a, b) => rules.find((r) => r.sel.includes(a) && r.sel.includes(b));
+  const thumbRule = find('.lw-slider', '::-webkit-slider-thumb');
+  const axisRule = find('.lw-axis__input', '::-webkit-slider-thumb');
+  const cs = input ? getComputedStyle(input) : null;
+  return JSON.stringify({
+    hasInput: !!input,
+    thumbOpacity: thumbRule ? thumbRule.style.opacity : null,
+    thumbBg: thumbRule ? (thumbRule.style.background || thumbRule.style.backgroundColor) : null,
+    axisOpacity: axisRule ? axisRule.style.opacity : null,
+    thumbR: cs ? cs.getPropertyValue('--thumb-r').trim() : null,
+  });
+})()`);
+assert(sliderProbe.hasInput, '[对抗6] 连续参数滑块存在');
+assert(sliderProbe.thumbOpacity !== '0', '[对抗6] 连续滑块原生手柄未被隐藏', sliderProbe.thumbOpacity);
+assert(sliderProbe.thumbBg && !/transparent/.test(sliderProbe.thumbBg), '[对抗6] 手柄有可见底色', sliderProbe.thumbBg);
+assert(parseFloat(sliderProbe.thumbR) >= 14, '[对抗6] 手柄直径 ≥ 14px', sliderProbe.thumbR);
+assert(sliderProbe.axisOpacity === '0', '[对抗6] 仅离散时间轴隐藏原生手柄（隔离生效）', sliderProbe.axisOpacity);
+
+/* ══════════ 14. 对抗门禁：全局 Toast 严格水平居中 ══════════ */
+const toastCenter = async (label) => {
+  await sleep(420);
+  return J(`(() => {
+    const el = document.querySelector('[data-toast]');
+    const host = document.querySelector('[data-toast-host]');
+    if (!el || !host) return 'null';
+    const r = el.getBoundingClientRect();
+    return JSON.stringify({
+      center: (r.left + r.right) / 2,
+      vw: window.innerWidth,
+      drift: +Math.abs((r.left + r.right) / 2 - window.innerWidth / 2).toFixed(2),
+      hostPosition: getComputedStyle(host).position,
+    });
+  })()`);
+};
+await goto(page, `${BASE}?preset=sushi`, 1200);
+await clickByText('刷新');
+const toastTeach = await toastCenter('teach');
+assert(toastTeach !== null, '[对抗7] 教具页 Toast 出现');
+assert(toastTeach && toastTeach.drift <= 2, '[对抗7] 教具页 Toast 水平居中（≤2px）', toastTeach && toastTeach.drift);
+assert(toastTeach && toastTeach.hostPosition === 'fixed', '[对抗7] Toast 使用 fixed 挂载容器', toastTeach && toastTeach.hostPosition);
+
+await goto(page, BASE, 1200);
+await evaluate(page, '(() => { const bar = document.querySelector("[data-prompt-bar=home]"); const input = bar && bar.querySelector("input"); input && input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); })()');
+const toastHome = await toastCenter('home');
+assert(toastHome !== null, '[对抗7] 首页 Toast 出现');
+assert(toastHome && toastHome.drift <= 2, '[对抗7] 首页 Toast 水平居中（≤2px）', toastHome && toastHome.drift);
+
 /* ══════════ 7. 全局溢出与日志 ══════════ */
 const sc = await globalScroll();
 assert(sc.sh === 1080, '页面无纵向溢出（scrollHeight = 1080）', sc);

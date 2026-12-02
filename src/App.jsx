@@ -124,6 +124,27 @@ export default function App() {
 
   const notify = (kind, text) => setToast({ kind, text: clampText(text) });
 
+  /** 抓一张当前舞台的轻量缩略图（仅 Canvas 引擎有真实像素可抓） */
+  const captureStageThumb = () => {
+    try {
+      const canvas = document.querySelector('[data-stage-card] canvas');
+      if (!canvas || !canvas.width || !canvas.height) return null;
+      const W = 310;
+      const H = 138;
+      const out = document.createElement('canvas');
+      out.width = W * 2;
+      out.height = H * 2;
+      const ctx = out.getContext('2d');
+      const scale = Math.max(out.width / canvas.width, out.height / canvas.height);
+      const dw = canvas.width * scale;
+      const dh = canvas.height * scale;
+      ctx.drawImage(canvas, (out.width - dw) / 2, (out.height - dh) / 2, dw, dh);
+      return out.toDataURL('image/webp', 0.65);
+    } catch {
+      return null;
+    }
+  };
+
   React.useEffect(() => {
     if (!toast) return undefined;
     const t = setTimeout(() => setToast(null), TTL(toast.kind));
@@ -154,7 +175,7 @@ export default function App() {
   const applyModel = (next, message) => {
     const check = validateWidget(schema, next);
     if (!check.ok) {
-      notify('error', `契约校验未通过：${check.errors[0]?.path} ${check.errors[0]?.message}`);
+      notify('error', '这个想法暂时超出了当前画布的呈现范围，换个更具体的知识点或拆小一点试试');
       return false;
     }
     setModel(next);
@@ -181,6 +202,17 @@ export default function App() {
   };
 
   /** 广场 / 教具库统一入口：校验 → 上屏 → 进教具页；本地打开不弹 Toast */
+  /** 打开教具后补抓缩略图（老记录没有 thumb 时自愈，不覆盖已有的） */
+  const healThumb = (widget, existing) => {
+    if (!widget || existing) return;
+    setTimeout(() => {
+      requestAnimationFrame(() => {
+        const thumb = captureStageThumb();
+        if (thumb) upsertWidget(widget, { thumb }).catch(() => {});
+      });
+    }, 420);
+  };
+
   const openWidget = (widget) => {
     if (!widget) return;
     const check = validateWidget(schema, widget);
@@ -232,7 +264,15 @@ export default function App() {
       const res = await generateWidget({ prompt, current: base, curriculumAnchor: toPayload(anchor), signal: ac.signal });
       const repaired = (res.repairs || []).length;
       const ok = applyModel(res.widget, repaired ? `已为你生成交互教具（自动修复 ${repaired} 处格式）` : '已为你生成交互教具');
-      if (ok) upsertWidget(res.widget).catch(() => {});
+      if (ok) {
+        // 等舞台完成一帧渲染再抓帧，避免抓到白屏
+        setTimeout(() => {
+          requestAnimationFrame(() => {
+            const thumb = captureStageThumb();
+            upsertWidget(res.widget, { thumb }).catch(() => {});
+          });
+        }, 320);
+      }
       if (ok && from === 'home') {
         setView('teach');
         setHomePrompt('');
@@ -282,6 +322,16 @@ export default function App() {
       close: () => setPip(false),
       toggle: () => setPip((v) => !v),
       isOpen: () => pip,
+      /* Phase 3：Electron / Android 系统级置顶窗的挂载点。
+         Web 端先暴露同一套接口，宿主就绪后只需注册实现，不改调用方。 */
+      surface: null,
+      registerSurface(next) {
+        this.surface = next || null;
+        return !!this.surface;
+      },
+      getSurfaceKind() {
+        return this.surface?.kind || 'in-page';
+      },
     };
   }, [pip]);
 
@@ -377,7 +427,10 @@ export default function App() {
           <main key="library" className="lw-view relative min-w-0 flex-1" data-view="library">
             <LibraryView
               items={library}
-              onOpen={(rec) => openWidget(rec.widget)}
+              onOpen={(rec) => {
+                openWidget(rec.widget);
+                healThumb(rec.widget, rec.thumb);
+              }}
               onRename={(rec, title) => renameLibraryItem(rec.id, title)}
               onDelete={(rec) => removeLibraryItem(rec.id)}
               onGoHome={() => setView('home')}
@@ -476,7 +529,7 @@ export default function App() {
             className="lw-pop absolute overflow-hidden"
             style={{
               right: 64,
-              bottom: 150,
+              bottom: 186,
               width: 460,
               height: 300,
               borderRadius: 20,
@@ -566,20 +619,21 @@ export default function App() {
         )}
 
         {toast && (
-          <div
-            data-toast
-            className="rise absolute left-1/2 z-[60] -translate-x-1/2 rounded-full px-5 py-3 text-[14px]"
-            style={{
-              top: 26,
-              pointerEvents: 'none',
-              background: 'var(--surface)',
-              border: `1px solid ${toast.kind === 'error' ? 'var(--warn-line)' : 'var(--hairline)'}`,
-              animation: 'toast-life 3200ms var(--ease-ios) forwards',
-              color: toast.kind === 'error' ? 'var(--warn)' : 'var(--ink-2)',
-              boxShadow: 'var(--shadow-float)',
-            }}
-          >
-            {toast.text}
+          /* 全局 Toast：外层只负责"视口居中"，内层只负责自身透明度/位移，
+             结构上杜绝 transform 覆盖导致整体偏移 */
+          <div className="lw-toast-host" data-toast-host>
+            <div
+              data-toast
+              className="lw-toast rounded-full px-5 py-3 text-[14px]"
+              style={{
+                background: 'var(--surface)',
+                border: `1px solid ${toast.kind === 'error' ? 'var(--warn-line)' : 'var(--hairline)'}`,
+                color: toast.kind === 'error' ? 'var(--warn)' : 'var(--ink-2)',
+                boxShadow: 'var(--shadow-float)',
+              }}
+            >
+              {toast.text}
+            </div>
           </div>
         )}
       </div>

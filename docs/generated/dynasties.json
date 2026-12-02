@@ -1,0 +1,148 @@
+{
+  "schemaVersion": "1.0",
+  "template": "TimelineMapStage",
+  "meta": {
+    "title": "中央集权九朝演变",
+    "subject": "历史",
+    "accent": "terracotta",
+    "grade": "高中"
+  },
+  "pedagogy": {
+    "keyPoint": "中央集权制度在秦确立，经汉唐完善，至明清达到顶峰。",
+    "misconceptions": [
+      "认为集权程度只升不降",
+      "把科举制当作地方分权制度",
+      "以为军机处是正式行政机构"
+    ],
+    "variables": [
+      "时间线位置"
+    ]
+  },
+  "caption": {
+    "text": "从秦郡县到清军机，集权在曲折中不断强化。",
+    "tone": "insight"
+  },
+  "data": {
+    "kind": "timeline",
+    "curveLabel": "集权程度",
+    "nodes": [
+      {
+        "id": "n1",
+        "year": "前221",
+        "place": "咸阳",
+        "title": "郡县制",
+        "x": 120,
+        "y": 120,
+        "emotion": 95,
+        "poem": {
+          "text": "岂曰无衣？与子同袍",
+          "source": "《诗经·秦风》"
+        }
+      },
+      {
+        "id": "n2",
+        "year": "前127",
+        "place": "长安",
+        "title": "推恩令",
+        "x": 215,
+        "y": 160,
+        "emotion": 85,
+        "poem": {
+          "text": "少壮不努力，老大徒伤悲",
+          "source": "《长歌行》"
+        }
+      },
+      {
+        "id": "n3",
+        "year": "220",
+        "place": "洛阳",
+        "title": "九品中正",
+        "x": 310,
+        "y": 260,
+        "emotion": 45,
+        "poem": {
+          "text": "对酒当歌，人生几何",
+          "source": "《短歌行》"
+        }
+      },
+      {
+        "id": "n4",
+        "year": "605",
+        "place": "洛阳",
+        "title": "科举制",
+        "x": 405,
+        "y": 180,
+        "emotion": 78,
+        "poem": {
+          "text": "寒鸦飞数点，流水绕孤村",
+          "source": "《野望》"
+        }
+      },
+      {
+        "id": "n5",
+        "year": "627",
+        "place": "长安",
+        "title": "三省六部",
+        "x": 500,
+        "y": 190,
+        "emotion": 75,
+        "poem": {
+          "text": "疾风知劲草，板荡识诚臣",
+          "source": "《赐萧瑀》"
+        }
+      },
+      {
+        "id": "n6",
+        "year": "961",
+        "place": "开封",
+        "title": "二府三司",
+        "x": 595,
+        "y": 160,
+        "emotion": 85,
+        "poem": {
+          "text": "太阳初出光赫赫",
+          "source": "《咏初日》"
+        }
+      },
+      {
+        "id": "n7",
+        "year": "1271",
+        "place": "大都",
+        "title": "行省制",
+        "x": 690,
+        "y": 170,
+        "emotion": 82,
+        "poem": {
+          "text": "枯藤老树昏鸦",
+          "source": "《天净沙》"
+        }
+      },
+      {
+        "id": "n8",
+        "year": "1380",
+        "place": "南京",
+        "title": "废丞相",
+        "x": 785,
+        "y": 110,
+        "emotion": 96,
+        "poem": {
+          "text": "粉身碎骨浑不怕",
+          "source": "《石灰吟》"
+        }
+      },
+      {
+        "id": "n9",
+        "year": "1729",
+        "place": "北京",
+        "title": "军机处",
+        "x": 880,
+        "y": 100,
+        "emotion": 100,
+        "poem": {
+          "text": "千磨万击还坚劲",
+          "source": "《竹石》"
+        }
+      }
+    ]
+  }
+}

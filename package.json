@@ -22,7 +22,8 @@
     "qa:round6": "node scripts/p6-shots.mjs",
     "qa:round7": "node scripts/p7-shots.mjs",
     "qa:round8": "node scripts/p8-shots.mjs",
-    "qa:round9": "node scripts/p9-shots.mjs"
+    "qa:round9": "node scripts/p9-shots.mjs",
+    "qa:final": "node scripts/p10-shots.mjs"
   },
   "dependencies": {
     "react": "18.3.1",

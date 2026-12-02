@@ -78,7 +78,7 @@ export function coverOf(widget) {
   };
 }
 
-export function toRecord(widget, { source = 'generated', id } = {}) {
+export function toRecord(widget, { source = 'generated', id, thumb = null } = {}) {
   const now = Date.now();
   return {
     id: id || uid(),
@@ -89,6 +89,9 @@ export function toRecord(widget, { source = 'generated', id } = {}) {
     kind: widget?.data?.kind || '',
     source,
     cover: coverOf(widget),
+    /* 真实缩略图（dataURL）。Canvas 引擎在渲染稳定后抓帧；DOM/SVG 引擎留空，
+       列表按 data.kind 渲染对应的结构缩略图，避免所有教具共用同一张占位图。 */
+    thumb: thumb || null,
     createdAt: now,
     updatedAt: now,
     widget,
@@ -111,7 +114,7 @@ export async function getLibraryItem(id) {
 export async function upsertWidget(widget, opts = {}) {
   const existing = await listLibrary();
   const hit = existing.find((x) => x.title === widget?.meta?.title && x.subject === widget?.meta?.subject);
-  const record = toRecord(widget, { source: opts.source || 'generated', id: hit?.id });
+  const record = toRecord(widget, { source: opts.source || 'generated', id: hit?.id, thumb: opts.thumb || hit?.thumb || null });
   if (hit) record.createdAt = hit.createdAt;
   await tx('readwrite', (store) => {
     store.put(record);

@@ -59,6 +59,20 @@ npm run dev          # http://127.0.0.1:5180
 | 小窗 | Web 端页内画中画（缩放克隆 Stage，`pointer-events:none`）；Electron 侧可接管 `window.__LW_PIP__ = { open, close, toggle, isOpen }` |
 | Design Tokens | `--shadow-dock-btn` / `--shadow-dock-input` / `--shadow-popover` 三组 iOS 悬浮阴影，统一 `#0F172A` 基底；画布 `#F6F7F9`、墨黑 `#111827`、发丝环 `rgba(15,23,42,0.07)`、卡片圆角 20 / 输入条 24 / 弹层 16 |
 
+## 第九棒（Phase 1 封版）：七项收口
+
+| # | 问题 | 修复 |
+| --- | --- | --- |
+| 1 | 连续参数滑块丢了圆点 | `::-webkit-slider-thumb` 的隐藏规则收窄到 `.lw-axis__input`；`.lw-slider` 恢复白底 + 主题色边框 + 轻投影 + hover/active 放大 |
+| 2 | 拖动时右栏文字字号跳变 | `fontSize: len>4 ? 20 : 30` 改为固定 26px / 行高 1.15，状态只改颜色 |
+| 3 | 9 节点时间轴被契约拦 | 根因：秦→清需要「前221」，`year` 的 `^[0-9]{3,4}$` 把公元前判为非法，重试两轮仍失败 → 放宽为 `^(前[0-9]{1,4}|[0-9]{3,4})$`，语义检查按负数排序，SKILL 节点上限 3–6 → 3–12；失败文案改人话 |
+| 4 | 教具库清一色凸透镜 | 生成后等一帧抓 `[data-stage-card] canvas` → 310×138 `toDataURL('image/webp', 0.65)` 存入记录；打开老教具时自愈补图 |
+| 5 | 小窗遮住底栏按钮 | `bottom: 150 → 186`（与底栏保持 50px）；`__LW_PIP__.registerSurface()` 预留 Electron/Android 置顶窗接口 |
+| 6 | 短粗箭头糊成一团 | `arrowHead` 按线宽与长度双重钳位：`min(max(5, w*1.1), len*0.6)` |
+| 7 | Toast 偏右 | 外层 `.lw-toast-host` 用 `fixed + flex 居中`，内层只做 opacity/translateY 动效，transform 不再覆盖居中 |
+
+**边界拒答**：服务端预检（私人事务 / 乱码 / 闲聊）直接 `OUT_OF_SCOPE` 温和引导，不消耗两轮模型重试；贪吃蛇→队列、午餐→营养这类学科转化照常放行。
+
 ## 第八棒：单一坐标真源的刻度轴 + 英文词不断行
 
 | 项 | 做法 |

@@ -336,16 +336,37 @@ body {
   background: transparent;
 }
 .lw-slider input[type='range']::-webkit-slider-thumb {
-  /* 原生 thumb 只保留拖拽热区与取值，视觉交给 .lw-slider__thumb */
+  /* 连续参数滑块的可见圆点手柄：白底 + 主题色边框 + 轻投影 */
   -webkit-appearance: none;
   appearance: none;
   width: calc(var(--thumb-r) * 2);
   height: calc(var(--thumb-r) * 2);
   border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.16);
+  margin-top: 14px;
+  opacity: 1;
+  transition: transform 140ms var(--ease-ios), box-shadow 140ms var(--ease-ios);
+}
+.lw-slider input[type='range']:hover::-webkit-slider-thumb {
+  transform: scale(1.08);
+}
+.lw-slider input[type='range']:active::-webkit-slider-thumb {
+  transform: scale(1.14);
+  box-shadow: 0 0 0 6px var(--accent-weak);
+}
+
+/* 只有离散时间轴的透明交互层隐藏原生 thumb（视觉圆心由 .lw-axis__thumb 负责） */
+.lw-axis__input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
   background: transparent;
   border: 0;
   box-shadow: none;
-  margin-top: 14px;
   opacity: 0;
 }
 .lw-slider input[type='range']:focus-visible::-webkit-slider-thumb {
@@ -941,4 +962,40 @@ svg, .lw-node, .lw-node:focus, .lw-node:focus:not(:focus-visible) {
 .lw-tick[data-on='true'] {
   background: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-weak);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   全局 Toast：外层视口居中，内层只做自身动效
+══════════════════════════════════════════════════════════════ */
+.lw-toast-host {
+  position: fixed;
+  top: 20px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 9999;
+}
+.lw-toast {
+  pointer-events: auto;
+  animation: lw-toast-life 3200ms var(--ease-ios) forwards;
+}
+@keyframes lw-toast-life {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  6% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  84% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-2px) scale(1);
+  }
 }
