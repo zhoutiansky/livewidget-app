@@ -1,13 +1,29 @@
+# 依赖与构建缓存（镜像内重新安装）
 node_modules
-dist
+.pnpm-store
 .vite
+
+# 构建产物（多阶段构建里现做）
+dist
+
+# 版本控制与本地环境
 .git
 .gitignore
-data
-.shots
+.env
+.env.*
+!.env.example
+
+# 证据与开发期素材（不进镜像）
 docs/screenshots
 docs/generated
+.shots
+data
 *.log
-.env
-.env.local
-.env.*.local
+*.jsonl
+
+# 开发期脚本与文档（运行时不依赖）
+scripts
+Dockerfile
+.dockerignore
+DEPLOY.md
+README.md

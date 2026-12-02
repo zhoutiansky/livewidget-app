@@ -11,7 +11,7 @@
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
-import { handleGenerate, handleMetrics, handleAsr, healthPayload, readDotEnv, send } from './livewidget.mjs';
+import { applyCors, handleGenerate, handleMetrics, handleAsr, healthPayload, readDotEnv, send } from './livewidget.mjs';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -75,6 +75,8 @@ export function startProductionServer({ root = process.cwd(), env: injected } = 
     const path = url.pathname;
     const env = envOf();
     try {
+      /* 预检与响应头统一在这里处理，各 handler 内部还会再调一次（幂等） */
+      if (path.startsWith('/api/') && applyCors(req, res, env)) return undefined;
       if (path === '/api/health') return send(res, 200, healthPayload({ env, root }));
       if (path === '/api/metrics') return handleMetrics({ req, res, env });
       if (path === '/api/asr') return handleAsr({ req, res, env });

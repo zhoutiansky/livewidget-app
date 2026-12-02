@@ -3,6 +3,8 @@
  * Key 在服务端（.env.local），浏览器永远拿不到；Skill 与 schema 也由服务端现读现用。
  */
 
+import { apiUrl } from './api.js';
+
 export const DEFAULT_MODEL = 'deepseek-flash';
 
 /** 离线兜底：没有 Key / 上游失败时按关键词路由到已有预设，保证演示不断链 */
@@ -20,7 +22,7 @@ export function offlineRoute(prompt) {
  * @returns {Promise<{widget:object, repairs:string[], attempts:object[], model:string}>}
  */
 export async function generateWidget({ prompt, current, curriculumAnchor, signal }) {
-  const res = await fetch('/api/generate', {
+  const res = await fetch(apiUrl('/api/generate'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ prompt, current, curriculumAnchor }),

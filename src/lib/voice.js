@@ -1,4 +1,5 @@
 import React from 'react';
+import { apiUrl } from './api.js';
 
 /**
  * 语音输入 Hook（麦克风电平 + 浏览器语音转文字）
@@ -43,7 +44,7 @@ function createRecognizer() {
 /** 后端是否存在可用的云端 ASR（由 /api/health 的 features.asr 决定） */
 export async function cloudAsrReady() {
   try {
-    const r = await fetch('/api/health', { headers: { accept: 'application/json' } });
+    const r = await fetch(apiUrl('/api/health'), { headers: { accept: 'application/json' } });
     if (!r.ok) return false;
     const j = await r.json();
     return !!j?.features?.asr;
@@ -53,14 +54,23 @@ export async function cloudAsrReady() {
 }
 
 /** 把 MediaRecorder 录到的音频交给后端转写；失败时抛错由调用方降级 */
-export async function transcribeBlob(blob) {
-  const r = await fetch('/api/asr', {
+export async function transcribeBlob(blob, { seconds = 0 } = {}) {
+  const r = await fetch(apiUrl('/api/asr'), {
     method: 'POST',
-    headers: { 'Content-Type': blob.type || 'audio/webm' },
+    headers: {
+      'Content-Type': blob.type || 'audio/webm',
+      // 服务端据此做 60s 上限校验（浏览器不解析音频容器时长，客户端代报）
+      'X-Audio-Seconds': String(Math.max(0, Math.round(seconds))),
+    },
     body: blob,
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.ok) throw new Error(j.message || `ASR 失败（${r.status}）`);
+  if (!r.ok || !j.ok) {
+    const err = new Error(j.message || `语音识别失败（${r.status}）`);
+    err.code = j.code || 'ASR_FAILED';
+    err.status = r.status;
+    throw err;
+  }
   return String(j.text || '');
 }
 
@@ -115,27 +125,42 @@ export function useVoiceInput({ onText, onError, onStateChange, transcriber = nu
       /* 云端 ASR：先收尾录音再释放麦克风，然后把整段音频送去转写 */
       const rec = R.recorder;
       R.recorder = null;
+      const spoken = R.startedAt ? (Date.now() - R.startedAt) / 1000 : 0;
       if (rec && transcriber && rec.state !== 'inactive') {
         try {
           rec.stop();
         } catch {
           /* ignore */
         }
-        const job = new Promise((resolve) => {
+        const job = new Promise((resolve, reject) => {
           rec.onstop = () => {
             const chunks = R.chunks || [];
             R.chunks = [];
             if (!chunks.length) return resolve('');
+            if (spoken < 0.5) {
+              const e = new Error('说话时间太短（少于 0.5 秒），请按住说完一句再松开');
+              e.code = 'TOO_SHORT';
+              return reject(e);
+            }
             const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
-            resolve(transcriber(blob));
+            return resolve(transcriber(blob, { seconds: spoken }));
           };
-          setTimeout(() => resolve(''), 6000);
+          setTimeout(() => resolve(''), 8000);
         });
         job
           .then((text) => {
             if (text) onText?.(String(text).trim(), { final: true });
+            else onError?.({ code: 'asr', message: '这次没有听清，再说一次或直接打字输入' });
           })
-          .catch((e) => onError?.({ code: 'asr', message: `云端语音识别失败：${e.message}，可直接打字输入` }));
+          .catch((e) => {
+            const msg =
+              e.code === 'TOO_SHORT'
+                ? e.message
+                : e.code === 'ASR_UNAVAILABLE'
+                  ? '云端语音识别尚未开通，可以直接打字输入'
+                  : `语音识别没成功（${e.message}），可以直接打字输入`;
+            onError?.({ code: e.code || 'asr', message: msg });
+          });
       }
 
       releaseAudio();
@@ -172,6 +197,7 @@ export function useVoiceInput({ onText, onError, onStateChange, transcriber = nu
     R.finalText = '';
     R.chunks = [];
     R.recorder = null;
+    R.startedAt = 0;
 
     /* ① 先拿麦克风电平 —— 这一步失败通常是权限/设备问题，直接给出精准提示 */
     try {
@@ -213,6 +239,7 @@ export function useVoiceInput({ onText, onError, onStateChange, transcriber = nu
           };
           rec.start(400);
           R.recorder = rec;
+          R.startedAt = Date.now();
         } catch {
           R.recorder = null; // 录不了就回退浏览器识别
         }

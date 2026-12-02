@@ -11,6 +11,10 @@ RUN npm install --no-audit --no-fund
 # 复制源码与 Skill（skill/ 是仓库内自包含副本，服务端运行时会读它）
 COPY . .
 
+# 打 .exe / .apk 时用：--build-arg VITE_API_BASE_URL=https://api.example.com
+ARG VITE_API_BASE_URL=""
+ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
+
 RUN npm run build
 
 # ─────────────────────────────────────────────

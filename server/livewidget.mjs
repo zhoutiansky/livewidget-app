@@ -277,7 +277,7 @@ function buildMessages({ skill, schema, prompt, current, curriculumAnchor, feedb
   ];
 }
 
-async function callModel({ apiKey, baseUrl, model, messages }) {
+async function callModel({ apiKey, baseUrl, model, messages, signal: outer }) {
   // reasoning_tokens 计入 completion_tokens：8k 对复杂图表会只出推理不出正文，
   // 先用 16k，若上游拒绝（部分模型上限 8k）自动回落到 8k。
   const send = (maxTokens, signal) =>
@@ -297,6 +297,12 @@ async function callModel({ apiKey, baseUrl, model, messages }) {
   const t0 = Date.now();
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(new Error('MODEL_TIMEOUT')), 45000);
+  /* 客户端点了「取消生成」→ 立刻掐断上游，别把额度烧在一段没人要的回答上 */
+  if (outer) {
+    const kill = () => ac.abort(new Error('CLIENT_ABORTED'));
+    if (outer.aborted) kill();
+    else outer.addEventListener('abort', kill, { once: true });
+  }
   let res;
   try {
     res = await send(16384, ac.signal);
@@ -481,10 +487,12 @@ export function healthPayload({ env, root }) {
     env: process.env.NODE_ENV || 'development',
     model: { configured: !!cfg.apiKey, model: cfg.model, baseUrlHost: safeHost(cfg.baseUrl) },
     features: {
-      asr: !!(env.ASR_ENDPOINT && env.ASR_API_KEY),
+      /* 前端 PromptBar 只读这一处：features.asr */
+      asr: asrConfig(env).enabled,
       metrics: true,
       limits: true,
     },
+    asr: { model: asrConfig(env).model, base: asrConfig(env).base.replace(/^https?:\/\//, ''), maxSeconds: MAX_SECONDS, maxBytes: MAX_AUDIO },
     limits: limiter.config,
     usage: limiter.stats(),
     metrics: { jsonl: !!metrics.file, buffered: metrics.summary().total },
@@ -493,6 +501,7 @@ export function healthPayload({ env, root }) {
 
 /** GET /api/metrics?token=xxx：受保护的成本报表（token 未配置则该接口关闭） */
 export function handleMetrics({ req, res, env }) {
+  if (applyCors(req, res, env)) return undefined;
   const expect = String(env.METRICS_TOKEN || '').trim();
   let token = '';
   try {
@@ -523,69 +532,202 @@ export function handleMetrics({ req, res, env }) {
   });
 }
 
-const MAX_AUDIO = 8 * 1024 * 1024;
+/* ────────────────────────── CORS ────────────────────────── */
+
+/* 默认放行：网页同域（无 Origin）、Electron / Capacitor 桌面与移动壳子 */
+const DEFAULT_CORS_ORIGINS = [
+  'capacitor://localhost',
+  'ionic://localhost',
+  'https://localhost',
+  'http://localhost',
+  'app://.',
+  'file://',
+];
+
+export function corsConfig(env = {}) {
+  const raw = String(env.CORS_ORIGINS || '').trim();
+  const extra = raw ? raw.split(',').map((x) => x.trim()).filter(Boolean) : [];
+  return {
+    allowAll: extra.includes('*'),
+    origins: new Set([...DEFAULT_CORS_ORIGINS, ...extra.filter((x) => x !== '*')]),
+  };
+}
 
 /**
- * POST /api/asr：云端语音识别骨架。
- * 已配置 ASR_ENDPOINT + ASR_API_KEY 时，把音频原样转发给提供方；
- * 未配置时返回 501，前端自动回退浏览器识别（不阻塞任何操作）。
+ * 统一写 CORS 头；返回 true 表示这是预检请求、已经处理完毕。
+ * 只有命中白名单才回 Origin（不命中就不发头，浏览器自然拦截）。
+ */
+export function applyCors(req, res, env) {
+  const origin = req.headers?.origin;
+  const { allowAll, origins } = corsConfig(env);
+  if (origin) {
+    if (allowAll || origins.has(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', allowAll ? '*' : origin);
+      res.setHeader('Vary', 'Origin');
+      if (!allowAll) res.setHeader('Access-Control-Allow-Credentials', 'true');
+    }
+  }
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader(
+    'Access-Control-Allow-Headers',
+    'Content-Type, Authorization, X-Metrics-Token, X-Audio-Seconds, Accept',
+  );
+  res.setHeader('Access-Control-Max-Age', '86400');
+  if (req.method === 'OPTIONS') {
+    res.statusCode = 204;
+    res.end();
+    return true;
+  }
+  return false;
+}
+
+/* ────────────────────────── 云端语音识别（硅基流动 SenseVoice） ────────────────────────── */
+
+const MAX_AUDIO = 10 * 1024 * 1024; // 10MB
+const MAX_SECONDS = 60;
+const AUDIO_TYPES = new Set([
+  'audio/webm',
+  'audio/ogg',
+  'audio/wav',
+  'audio/wave',
+  'audio/x-wav',
+  'audio/mp4',
+  'audio/m4a',
+  'audio/mpeg',
+  'audio/aac',
+]);
+
+/** ASR 配置：ASR_API_BASE（新）与 ASR_ENDPOINT（2.1 旧名）都认，不新增重复变量 */
+export function asrConfig(env = {}) {
+  const base = String(env.ASR_API_BASE || env.ASR_ENDPOINT || 'https://api.siliconflow.cn/v1')
+    .trim()
+    .replace(/\/+$/, '');
+  return {
+    base,
+    key: String(env.ASR_API_KEY || '').trim(),
+    model: String(env.ASR_MODEL || 'FunAudioLLM/SenseVoiceSmall').trim(),
+    lang: String(env.ASR_LANG || 'zh-CN').trim(),
+    enabled: !!String(env.ASR_API_KEY || '').trim(),
+  };
+}
+
+function audioExt(mime) {
+  if (mime.includes('mp4') || mime.includes('m4a')) return 'm4a';
+  if (mime.includes('ogg')) return 'ogg';
+  if (mime.includes('wav') || mime.includes('wave')) return 'wav';
+  if (mime.includes('mpeg')) return 'mp3';
+  return 'webm';
+}
+
+/** 清理识别结果：去掉时间戳标记、多余空白与前后标点 */
+export function cleanTranscript(raw) {
+  return String(raw || '')
+    .replace(/<\|[^|]*\|>/g, '')
+    .replace(/\[[^\]]{0,20}\]/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s,，.。:：;；]+/, '')
+    .trim()
+    .slice(0, 600);
+}
+
+/**
+ * POST /api/asr：接收 MediaRecorder 上传的音频，转发给硅基流动
+ *   POST {ASR_API_BASE}/audio/transcriptions  (multipart: model + file)
+ * 未配置 Key 时返回 501，前端自动回退浏览器识别。
  */
 export async function handleAsr({ req, res, env }) {
+  if (applyCors(req, res, env)) return undefined;
   if (req.method !== 'POST') return send(res, 405, { ok: false, code: 'METHOD', message: '只接受 POST' });
-  const endpoint = String(env.ASR_ENDPOINT || '').trim();
-  const key = String(env.ASR_API_KEY || '').trim();
-  const lang = String(env.ASR_LANG || 'zh-CN');
 
-  const chunks = [];
-  let size = 0;
-  for await (const c of req) {
-    size += c.length;
-    if (size > MAX_AUDIO) {
-      return send(res, 413, { ok: false, code: 'TOO_LARGE', message: '录音超过 8MB，请缩短说话时长' });
-    }
-    chunks.push(c);
+  const ip = clientIp(req);
+  const gate = getLimiter(env).check(ip);
+  if (!gate.ok) {
+    if (gate.retryAfter) res.setHeader('Retry-After', String(gate.retryAfter));
+    return send(res, 429, { ok: false, code: gate.code, message: gate.message, retryAfter: gate.retryAfter || null });
   }
-  const audio = Buffer.concat(chunks);
-  if (!audio.length) return send(res, 400, { ok: false, code: 'EMPTY_AUDIO', message: '没有收到音频数据' });
 
-  if (!endpoint || !key) {
+  const cfg = asrConfig(env);
+  if (!cfg.enabled) {
     return send(res, 501, {
       ok: false,
       code: 'ASR_UNAVAILABLE',
-      message: '云端语音识别尚未配置，将继续使用浏览器识别或手动输入。',
+      message: '云端语音识别尚未开通，可以直接打字输入，或在浏览器里用语音识别。',
     });
   }
 
+  const seconds = Number(req.headers?.['x-audio-seconds'] || 0);
+  if (Number.isFinite(seconds) && seconds > MAX_SECONDS) {
+    return send(res, 413, { ok: false, code: 'TOO_LONG', message: `录音超过 ${MAX_SECONDS} 秒，请分段说或缩短内容` });
+  }
+
+  const chunks = [];
+  let size = 0;
   try {
-    const upstream = await fetch(endpoint, {
+    for await (const c of req) {
+      size += c.length;
+      if (size > MAX_AUDIO) {
+        return send(res, 413, { ok: false, code: 'TOO_LARGE', message: '录音超过 10MB，请缩短说话时长' });
+      }
+      chunks.push(c);
+    }
+  } catch {
+    return send(res, 400, { ok: false, code: 'READ_FAILED', message: '录音上传中断，请重试' });
+  }
+  const audio = Buffer.concat(chunks);
+  if (!audio.length) return send(res, 400, { ok: false, code: 'EMPTY_AUDIO', message: '没有收到音频数据，请重新录音' });
+
+  const mime = String(req.headers['content-type'] || 'audio/webm').split(';')[0].trim().toLowerCase();
+  if (!AUDIO_TYPES.has(mime)) {
+    return send(res, 415, { ok: false, code: 'UNSUPPORTED_AUDIO', message: `不支持的音频格式：${mime}` });
+  }
+
+  const form = new FormData();
+  form.append('model', cfg.model);
+  form.append('file', new Blob([audio], { type: mime }), `audio.${audioExt(mime)}`);
+
+  try {
+    const upstream = await fetch(`${cfg.base}/audio/transcriptions`, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${key}`,
-        'Content-Type': req.headers['content-type'] || 'audio/webm',
-        'X-ASR-Lang': lang,
-      },
-      body: audio,
-      signal: AbortSignal.timeout(30000),
+      headers: { Authorization: `Bearer ${cfg.key}` },
+      body: form,
+      signal: AbortSignal.timeout(45000),
     });
     const text = await upstream.text();
     if (!upstream.ok) {
-      return send(res, 502, { ok: false, code: 'ASR_UPSTREAM', message: `语音服务返回 ${upstream.status}`, detail: text.slice(0, 200) });
+      return send(res, 502, {
+        ok: false,
+        code: upstream.status === 401 ? 'ASR_BAD_KEY' : 'ASR_UPSTREAM',
+        message:
+          upstream.status === 401
+            ? '语音服务拒绝了这枚 Key，请检查 ASR_API_KEY'
+            : `语音服务返回 ${upstream.status}，稍后再试或直接打字输入`,
+        detail: text.slice(0, 200),
+      });
     }
-    let parsed = null;
+    let payload = null;
     try {
-      parsed = JSON.parse(text);
+      payload = JSON.parse(text);
     } catch {
-      parsed = null;
+      payload = null;
     }
-    const transcript = parsed?.text || parsed?.result?.[0] || (typeof parsed === 'string' ? parsed : '') || text.trim();
-    return send(res, 200, { ok: true, text: String(transcript || '').slice(0, 600), provider: env.ASR_PROVIDER || 'custom' });
+    const raw =
+      payload?.text ??
+      payload?.result ??
+      payload?.data?.text ??
+      (typeof payload === 'string' ? payload : '') ??
+      text;
+    const clean = cleanTranscript(raw);
+    if (!clean) {
+      return send(res, 200, { ok: true, text: '', empty: true, message: '没有识别到语音内容' });
+    }
+    return send(res, 200, { ok: true, text: clean, model: cfg.model, seconds: Number.isFinite(seconds) ? seconds : null });
   } catch (e) {
     return send(res, 502, { ok: false, code: 'ASR_UPSTREAM', message: `语音服务不可达：${e.message}` });
   }
 }
 
 export async function handleGenerate({ req, res, env, root }) {
-  if (req.method === 'OPTIONS') return send(res, 204, {});
+  if (applyCors(req, res, env)) return undefined;
   if (req.method !== 'POST') return send(res, 405, { ok: false, code: 'METHOD', message: '只接受 POST' });
 
   const cfg = resolveConfig(env);
@@ -654,6 +796,13 @@ export async function handleGenerate({ req, res, env, root }) {
 
   getLimiter(env).consumeDaily();
 
+  /* 浏览器 AbortController 断开 → 同步中止上游模型请求 */
+  const clientAbort = new AbortController();
+  const onClose = () => {
+    if (!res.writableEnded) clientAbort.abort(new Error('CLIENT_ABORTED'));
+  };
+  req.once('close', onClose);
+
   const attempts = [];
   let feedback = '';
   const chain0 = Date.now();
@@ -663,9 +812,13 @@ export async function handleGenerate({ req, res, env, root }) {
       attempts.push({ attempt: i + 1, ok: false, reason: 'CHAIN_TIMEOUT', hint: '整条链路超过 80s，已中止' });
       return send(res, 504, { ok: false, code: 'TIMEOUT', message: '生成超时（链路 80s 上限），请简化需求后重试', attempts });
     }
+    if (clientAbort.signal.aborted) {
+      return send(res, 499, { ok: false, code: 'CLIENT_ABORTED', message: '已取消生成' });
+    }
     try {
       const { raw, usage, ms, finishReason } = await callModel({
         ...cfg,
+        signal: clientAbort.signal,
         messages: buildMessages({
           skill,
           schema,
@@ -739,6 +892,12 @@ export async function handleGenerate({ req, res, env, root }) {
         .map((e) => `- ${e.path}: ${e.message}`)
         .join('\n');
     } catch (e) {
+      if (clientAbort.signal.aborted) {
+        attempts.push({ attempt: i + 1, ok: false, reason: 'CLIENT_ABORTED' });
+        // eslint-disable-next-line no-console
+        console.warn('[livewidget] client aborted, upstream request cancelled');
+        return send(res, 499, { ok: false, code: 'CLIENT_ABORTED', message: '已取消生成' });
+      }
       attempts.push({ attempt: i + 1, ok: false, reason: 'UPSTREAM', message: e.message });
       return send(res, 502, {
         ok: false,
