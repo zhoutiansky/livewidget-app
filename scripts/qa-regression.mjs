@@ -106,7 +106,13 @@ async function switchPreset(title, p = page) {
       const r = b.getBoundingClientRect(); return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 }); })()`,
     p,
   );
-  if (!pos) throw new Error(`找不到推荐卡：${key}`);
+  // 首页只放 4 张引擎卡；其余教具（如单位圆）走深链，等价于用户从广场/收藏打开
+  if (!pos) {
+    await goto(p, `${BASE}?preset=${key}`, 1200);
+    if (!(await waitTitle(title, p))) throw new Error(`切换模板失败（深链）：${title}`);
+    await sleep(280);
+    return;
+  }
   await click(p, pos.x, pos.y);
   if (!(await waitTitle(title, p))) throw new Error(`切换模板失败：${title}`);
   await sleep(280);

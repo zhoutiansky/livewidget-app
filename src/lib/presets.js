@@ -6,6 +6,7 @@ import sushi from '../../../livewidget-pedagogy-skill/fixtures/sushi-timeline.js
 import refraction from '../../../livewidget-pedagogy-skill/fixtures/light-refraction.json';
 import cell from '../../../livewidget-pedagogy-skill/fixtures/cell-anatomy.json';
 import unitCircle from '../../../livewidget-pedagogy-skill/fixtures/unit-circle.json';
+import syntax from '../data/plaza/syntax.json';
 
 export const PRESETS = [
   {
@@ -25,6 +26,12 @@ export const PRESETS = [
     label: '真核细胞交互解剖台',
     hint: '生物 · AnatomyBlockStage',
     model: cell,
+  },
+  {
+    key: 'syntax',
+    label: '长难句成分拆解',
+    hint: '英语 · AnatomyBlockStage · syntax',
+    model: syntax,
   },
   {
     key: 'unitcircle',

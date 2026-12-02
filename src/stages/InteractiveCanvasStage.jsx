@@ -489,6 +489,7 @@ function CanvasBody({ model, state }) {
       </div>
 
       <div
+        data-telemetry-rail
         className="flex w-[404px] shrink-0 flex-col px-8 py-7"
         style={{ borderLeft: '1px solid var(--hairline)' }}
       >

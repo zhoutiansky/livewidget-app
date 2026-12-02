@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.0",
+  "template": "InteractiveCanvasStage",
+  "meta": {
+    "title": "浮力与阿基米德原理",
+    "subject": "物理",
+    "accent": "indigo",
+    "grade": "初中"
+  },
+  "pedagogy": {
+    "keyPoint": "浮力大小等于物体排开液体所受的重力，与物体本身重力无关。",
+    "misconceptions": [
+      "以为浮力随物体重力增大而增大",
+      "以为液体越多浮力越大",
+      "以为沉底物体不受浮力"
+    ],
+    "variables": [
+      "排开液体体积 V排",
+      "液体密度 ρ液"
+    ]
+  },
+  "caption": {
+    "text": "拖动体积与密度，浮力随排开液体的重力同步变化。",
+    "tone": "insight"
+  },
+  "questionMeta": null,
+  "data": {
+    "kind": "programmable",
+    "formula": "F浮 = ρ液·g·V排",
+    "formulaNote": "阿基米德原理",
+    "controls": [
+      {
+        "id": "V",
+        "key": "V",
+        "type": "slider",
+        "label": "排开液体体积",
+        "min": 0,
+        "max": 1000,
+        "step": 10,
+        "default": 500,
+        "unit": "cm³"
+      },
+      {
+        "id": "rho",
+        "key": "rho",
+        "type": "slider",
+        "label": "液体密度",
+        "min": 0.8,
+        "max": 2,
+        "step": 0.1,
+        "default": 1,
+        "unit": "g/mL"
+      }
+    ],
+    "telemetryScript": "const g=9.8,V=params.V,rho=params.rho; const F=rho*g*V*0.001; return {values:[{label:'浮力 F浮',value:F.toFixed(1),unit:'N'},{label:'排液重力 G排',value:F.toFixed(1),unit:'N'}],formula:'F浮 = ρ液·g·V排',note:'F浮 只由 ρ液 与 V排 决定',warn:V>=980};",
+    "drawScript": "const {width:w,height:h,params:p,theme:T,draw:D}=api; const vesselW=Math.min(w*0.46,460); const vesselLeft=(w-vesselW)/2; const vesselRight=vesselLeft+vesselW; const vesselTop=h*0.10; const vesselBottom=h*0.86; const blockW=Math.min(vesselW*0.30,120); const blockH=Math.min(h*0.26,110); const blockX=w*0.5-blockW/2; const blockTop=h*0.30; const blockBottom=blockTop+blockH; const subDepth=blockH*Math.min(1,Math.max(0,p.V/1000)); const surfaceY=blockBottom-subDepth; D.rect(vesselLeft,surfaceY,vesselW,vesselBottom-surfaceY,{fill:T.accentSoft,stroke:'none'}); D.line(vesselLeft+4,surfaceY,vesselRight-4,surfaceY,{stroke:T.accent,width:2}); D.rect(vesselLeft,vesselTop,vesselW,vesselBottom-vesselTop,{radius:14,stroke:T.line,width:2}); D.rect(blockX,blockTop,blockW,blockH,{radius:8,fill:T.neutralFill,stroke:T.ink,width:1.5}); if(subDepth>0){D.rect(blockX,surfaceY,blockW,blockBottom-surfaceY,{radius:0,fill:T.accentSoft,stroke:'none'});} D.rect(blockX,blockTop,blockW,blockH,{radius:8,stroke:T.ink,width:1.5}); const cx=w*0.5; const cy=blockTop+blockH*0.5; D.arrow(cx,cy,cx,cy-blockH*0.85,{stroke:T.accent,width:2.4,head:8}); D.arrow(cx,cy,cx,cy+blockH*0.85,{stroke:T.danger,width:2.4,head:8}); D.label('F浮',cx+12,cy-blockH*0.78,{size:16,color:T.accent,align:'left',weight:'600'}); D.label('G',cx+12,cy+blockH*0.55,{size:16,color:T.danger,align:'left',weight:'600'}); const F=p.rho*p.V*0.0098; D.pill('F浮 = '+F.toFixed(1)+' N',w*0.5,blockTop-28,{size:16,color:T.ink}); D.label('ρ液',vesselRight-18,vesselTop+24,{size:15,color:T.muted,align:'right',weight:'500'}); D.label('V排',blockX+blockW+14,Math.min(blockBottom,surfaceY+20),{size:15,color:T.muted,align:'left',weight:'500'});"
+  }
+}

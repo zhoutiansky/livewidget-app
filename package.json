@@ -13,8 +13,10 @@
     "qa": "node scripts/qa-regression.mjs",
     "qa:verify": "node scripts/verify.mjs",
     "qa:stress": "node scripts/stress.mjs",
-    "qa:shell": "node scripts/first-baton-check.mjs",
-    "qa:question": "node scripts/p1-question-shot.mjs"
+    "qa:shell": "node scripts/p2-check.mjs",
+    "qa:shell:dark": "node scripts/p2-dark-views.mjs",
+    "qa:question": "node scripts/p1-question-shot.mjs",
+    "covers:capture": "node scripts/make-covers.mjs"
   },
   "dependencies": {
     "react": "18.3.1",

@@ -1,61 +1,75 @@
 import React from 'react';
 import { GRADES, SUBJECTS_BY_GRADE, AUTO_ANCHOR, isAnchor, labelOf } from '../lib/curriculum.js';
-import { IconDown, IconUp, IconRight, IconSpark } from '../lib/icons.jsx';
+import { IconDown, IconRight, IconSpark } from '../lib/icons.jsx';
 
 /**
- * 学段 · 学科级联选择器（Figma「03 · 级联选择器弹出态」1:1）
+ * 学段 · 学科级联选择器（Figma 03）
  *
- *  - 触发器：文案 + 24px 下箭头（展开时翻转朝上，与设计稿一致）
- *  - 弹层：464×250，毛玻璃 + --shadow-popover，左学段 / 右学科，中间 1px 发丝竖线
- *  - 左栏首项「自动识别」：清空锚点，回到"以输入文本为准"的默认行为
- *  - 向上弹出（bottom: 100% + 14px），永远不遮住底部 Dock
+ * 三种行状态，明确消灭"双高亮"歧义：
+ *   active  = 当前**已生效**的锚点 → 主题色文字 + 右侧极细勾选 ✓（不加底色）
+ *   browse  = 左栏当前**展开浏览**的学段 → 仅浅灰中性底块 + 深灰文字
+ *   idle    = 普通项
  */
 
 const ITEM_H = 33;
 
-function Row({ label, active, onClick, chevron, icon, testId }) {
+function Check({ size = 16, style }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true" style={style}>
+      <path d="M3.2 8.4L6.3 11.4L12.8 4.9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Row({ label, state = 'idle', onClick, trailing, icon, testId, activeMark }) {
+  const [hover, setHover] = React.useState(false);
+  const active = state === 'active';
+  const browse = state === 'browse';
+  const bg = browse ? 'var(--subtle)' : hover && !active ? 'var(--subtle)' : 'transparent';
+  const color = active ? 'var(--accent)' : 'var(--ink)';
+
   return (
     <button
       type="button"
       role="menuitemradio"
-      aria-checked={!!active}
+      aria-checked={active}
       data-testid={testId}
+      data-state={state}
       onClick={onClick}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
       className="flex w-full items-center justify-between transition-colors"
       style={{
         height: ITEM_H,
         padding: '6px 12px',
         borderRadius: 8,
-        background: active ? 'var(--subtle)' : 'transparent',
-        color: active ? 'var(--accent)' : 'var(--ink)',
+        background: bg,
+        color,
         fontSize: 14,
         lineHeight: 1.5,
+        fontWeight: active ? 500 : 400,
         textAlign: 'left',
-      }}
-      onMouseEnter={(e) => {
-        if (!active) e.currentTarget.style.background = 'var(--subtle)';
-      }}
-      onMouseLeave={(e) => {
-        if (!active) e.currentTarget.style.background = 'transparent';
       }}
     >
       <span className="flex min-w-0 items-center gap-2">
         {icon}
         <span className="truncate">{label}</span>
       </span>
-      {chevron}
+      <span className="flex shrink-0 items-center" style={{ gap: 6 }}>
+        {active && activeMark !== false ? <Check /> : null}
+        {trailing}
+      </span>
     </button>
   );
 }
 
 export default function CurriculumPicker({ anchor, onChange, labelSize = 18, align = 'left', triggerId = 'curriculum-trigger' }) {
   const [open, setOpen] = React.useState(false);
-  const [grade, setGrade] = React.useState(() => (isAnchor(anchor) ? anchor.grade : GRADES[1]));
-  const [hoverGrade, setHoverGrade] = React.useState(null);
+  const [browseGrade, setBrowseGrade] = React.useState(() => (isAnchor(anchor) ? anchor.grade : GRADES[1]));
   const wrapRef = React.useRef(null);
 
   React.useEffect(() => {
-    if (isAnchor(anchor)) setGrade(anchor.grade);
+    if (isAnchor(anchor)) setBrowseGrade(anchor.grade);
   }, [anchor]);
 
   React.useEffect(() => {
@@ -79,8 +93,13 @@ export default function CurriculumPicker({ anchor, onChange, labelSize = 18, ali
     setOpen(false);
   };
 
-  const activeGrade = hoverGrade || grade;
-  const subjects = SUBJECTS_BY_GRADE[activeGrade] || SUBJECTS_BY_GRADE[GRADES[1]];
+  const openMenu = () => {
+    setBrowseGrade(isAnchor(anchor) ? anchor.grade : GRADES[1]);
+    setOpen((v) => !v);
+  };
+
+  const subjects = SUBJECTS_BY_GRADE[browseGrade] || SUBJECTS_BY_GRADE[GRADES[1]];
+  const anchorActive = isAnchor(anchor);
 
   return (
     <div ref={wrapRef} className="relative flex shrink-0 items-center self-stretch" data-curriculum>
@@ -90,21 +109,14 @@ export default function CurriculumPicker({ anchor, onChange, labelSize = 18, ali
         data-curriculum-trigger
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        onClick={openMenu}
         className="flex shrink-0 items-center gap-1 transition-opacity hover:opacity-80"
         style={{ maxWidth: 190 }}
       >
-        <span
-          className="truncate"
-          style={{
-            fontSize: labelSize,
-            lineHeight: 1.5,
-            color: isAnchor(anchor) ? 'var(--ink)' : 'var(--ink)', // 自动识别同样保持墨黑，避免"幽灵置灰"
-          }}
-        >
+        <span className="truncate" style={{ fontSize: labelSize, lineHeight: 1.5, color: 'var(--ink)' }}>
           {labelOf(anchor)}
         </span>
-        {open ? <IconDown size={24} style={{ transform: 'rotate(180deg)' }} /> : <IconDown size={24} />}
+        <IconDown size={24} style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 200ms var(--ease-ios)' }} />
       </button>
 
       {open && (
@@ -125,40 +137,46 @@ export default function CurriculumPicker({ anchor, onChange, labelSize = 18, ali
             <Row
               label="自动识别"
               testId="grade-auto"
-              active={!isAnchor(anchor)}
-              icon={<IconSpark size={14} style={{ color: !isAnchor(anchor) ? 'var(--accent)' : 'var(--ink-3)' }} />}
+              state={anchorActive ? 'idle' : 'active'}
+              icon={<IconSpark size={14} style={{ color: anchorActive ? 'var(--ink-3)' : 'var(--accent)' }} />}
               onClick={() => pick({ ...AUTO_ANCHOR })}
             />
-            {GRADES.map((g) => (
-              <div key={g} onMouseEnter={() => setHoverGrade(g)} onFocus={() => setHoverGrade(g)}>
-                <Row
-                  label={g}
-                  testId={`grade-${g}`}
-                  active={g === activeGrade}
-                  chevron={<IconRight size={16} />}
-                  onClick={() => setGrade(g)}
-                />
-              </div>
-            ))}
+            {GRADES.map((g) => {
+              const isActive = anchorActive && anchor.grade === g;
+              const isBrowse = browseGrade === g;
+              const state = isActive ? 'active' : isBrowse ? 'browse' : 'idle';
+              return (
+                <div key={g} onMouseEnter={() => setBrowseGrade(g)} onFocus={() => setBrowseGrade(g)}>
+                  <Row
+                    label={g}
+                    testId={`grade-${g}`}
+                    state={state}
+                    activeMark={false}
+                    chevron={null}
+                    trailing={<IconRight size={16} style={{ color: isActive ? 'var(--accent)' : 'var(--ink-3)', opacity: isBrowse ? 1 : 0.55 }} />}
+                    onClick={() => setBrowseGrade(g)}
+                  />
+                </div>
+              );
+            })}
           </div>
 
-          <div
-            className="mx-4 shrink-0"
-            style={{ width: 1, background: 'var(--hairline)', alignSelf: 'stretch' }}
-            aria-hidden="true"
-          />
+          <div className="mx-4 shrink-0" style={{ width: 1, background: 'var(--hairline)', alignSelf: 'stretch' }} aria-hidden="true" />
 
-          {/* 右：学科（随学段动态） */}
+          {/* 右：学科（随左栏浏览的学段联动） */}
           <div className="flex shrink-0 flex-col" style={{ width: 200, gap: 4 }}>
-            {subjects.map((s) => (
-              <Row
-                key={s}
-                label={s}
-                testId={`subject-${s}`}
-                active={isAnchor(anchor) && anchor.grade === activeGrade && anchor.subject === s}
-                onClick={() => pick({ grade: activeGrade, subject: s })}
-              />
-            ))}
+            {subjects.map((s) => {
+              const isActive = anchorActive && anchor.grade === browseGrade && anchor.subject === s;
+              return (
+                <Row
+                  key={s}
+                  label={s}
+                  testId={`subject-${s}`}
+                  state={isActive ? 'active' : 'idle'}
+                  onClick={() => pick({ grade: browseGrade, subject: s })}
+                />
+              );
+            })}
           </div>
         </div>
       )}

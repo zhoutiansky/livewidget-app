@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "1.0",
+  "template": "InteractiveCanvasStage",
+  "meta": {
+    "title": "供需曲线与均衡价格",
+    "subject": "政治",
+    "accent": "inkTeal",
+    "grade": "高中"
+  },
+  "pedagogy": {
+    "keyPoint": "均衡价格由供求共同决定，供给右移降价、需求右移抬价。",
+    "misconceptions": [
+      "以为价格由供给或需求单方决定",
+      "把供给增加误当供给量增加",
+      "以为均衡价格一旦形成就不变"
+    ],
+    "variables": [
+      "供给曲线位移",
+      "需求曲线位移"
+    ]
+  },
+  "caption": {
+    "text": "供给右移压低价格、需求右移抬高价格，两线交点即市场均衡。",
+    "tone": "insight"
+  },
+  "data": {
+    "kind": "programmable",
+    "formula": "Q_s = Q_d",
+    "formulaNote": "供求均衡条件",
+    "controls": [
+      {
+        "id": "s",
+        "key": "s",
+        "type": "slider",
+        "label": "供给变动",
+        "min": -3,
+        "max": 3,
+        "step": 0.5,
+        "default": 0
+      },
+      {
+        "id": "d",
+        "key": "d",
+        "type": "slider",
+        "label": "需求变动",
+        "min": -3,
+        "max": 3,
+        "step": 0.5,
+        "default": 0
+      }
+    ],
+    "telemetryScript": "const s=params.s,d=params.d;const Q=8+d-s,P=6+0.5*d+0.5*s;const note=d>s?'需求走强，价格上行':(d<s?'供给走强，价格下行':'供求同步，价格不变');return {values:[{label:'均衡价格 P',value:P.toFixed(1),unit:'元'},{label:'均衡数量 Q',value:Q.toFixed(0),unit:'件'}],formula:'Q_s = Q_d',note:note,warn:false};",
+    "drawScript": "const {width:w,height:h,params:p,theme:T,draw:D}=api;const L=78,R=w-48,B=h-72,Tp=52;const mx=q=>L+(q/16)*(R-L);const my=pr=>B-(pr/10)*(B-Tp);const P=D.pill||D.capsule;D.arrow(L,B,L,Tp,{stroke:T.line,width:1.6});D.arrow(L,B,R,B,{stroke:T.line,width:1.6});D.label('价格 P',L+12,Tp+2,{size:14,color:T.muted});D.label('数量 Q',R-6,B+26,{size:14,color:T.muted,align:'right'});const trace=f=>{const a=[];for(let i=0;i<=64;i++){const q=16*i/64,pr=f(q);if(pr>=0.2&&pr<=9.8)a.push({x:mx(q),y:my(pr)});}return a;};const dPts=trace(q=>10+p.d-0.5*q);const sPts=trace(q=>2+p.s+0.5*q);D.polyline(dPts,{stroke:T.accent,width:2.6});D.polyline(sPts,{stroke:T.ink,width:2.4,opacity:0.85});const Qe=8+p.d-p.s,Pe=6+0.5*p.d+0.5*p.s;const ex=mx(Qe),ey=my(Pe);D.dashedLine(L,ey,ex,ey,{stroke:T.muted,dashed:[6,6],opacity:0.7});D.dashedLine(ex,B,ex,ey,{stroke:T.muted,dashed:[6,6],opacity:0.7});D.circle(ex,ey,7,{fill:T.accent,stroke:T.bg,width:2});P('P* '+Pe.toFixed(1),L+62,ey-16);P('Q* '+Qe.toFixed(0),ex,B+26);if(dPts.length){const e=dPts[dPts.length-1];D.label('D',e.x-14,e.y-12,{size:15,color:T.accent});}if(sPts.length){const e=sPts[sPts.length-1];D.label('S',e.x-14,e.y-12,{size:15,color:T.ink});}"
+  },
+  "questionMeta": null
+}

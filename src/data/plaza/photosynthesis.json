@@ -1,0 +1,96 @@
+{
+  "schemaVersion": "1.0",
+  "template": "AnatomyBlockStage",
+  "meta": {
+    "title": "光合作用物质与能量流",
+    "subject": "生物",
+    "accent": "sage",
+    "grade": "高中"
+  },
+  "pedagogy": {
+    "keyPoint": "光反应把光能存为ATP和NADPH，暗反应用它们还原CO₂生成糖。",
+    "misconceptions": [
+      "误以为暗反应必须在黑暗中进行",
+      "误以为光反应能直接合成葡萄糖",
+      "忽视ATP与NADPH既是能量也是物质"
+    ],
+    "variables": [
+      "循环环节"
+    ]
+  },
+  "caption": {
+    "text": "光反应把光能存进ATP与NADPH，暗反应用它们还原CO₂成糖——物质与能量在此闭环流动。",
+    "tone": "insight"
+  },
+  "data": {
+    "kind": "flow",
+    "layout": "cycle",
+    "nodes": [
+      {
+        "id": "n1",
+        "label": "光能吸收",
+        "sub": "色素捕获光能",
+        "note": "叶绿素主要吸收红光和蓝紫光"
+      },
+      {
+        "id": "n2",
+        "label": "水的光解",
+        "sub": "H₂O→O₂+H⁺+e⁻",
+        "note": "电子经传递链推动ATP与NADPH生成"
+      },
+      {
+        "id": "n3",
+        "label": "ATP/NADPH",
+        "sub": "活跃化学能载体",
+        "note": "光反应交给暗反应的能量与还原剂"
+      },
+      {
+        "id": "n4",
+        "label": "CO₂固定",
+        "sub": "CO₂+C₅→2C₃",
+        "note": "不耗ATP，决定碳进入循环的量"
+      },
+      {
+        "id": "n5",
+        "label": "C₃还原",
+        "sub": "消耗ATP与NADPH",
+        "note": "活跃化学能转成有机物中的稳定化学能"
+      },
+      {
+        "id": "n6",
+        "label": "C₅再生",
+        "sub": "同时输出糖类",
+        "note": "ADP与NADP⁺返回类囊体膜再利用"
+      }
+    ],
+    "edges": [
+      {
+        "from": "n1",
+        "to": "n2"
+      },
+      {
+        "from": "n2",
+        "to": "n3",
+        "label": "生成"
+      },
+      {
+        "from": "n3",
+        "to": "n4",
+        "label": "供能供氢"
+      },
+      {
+        "from": "n4",
+        "to": "n5"
+      },
+      {
+        "from": "n5",
+        "to": "n6"
+      },
+      {
+        "from": "n6",
+        "to": "n1",
+        "label": "ADP、NADP⁺"
+      }
+    ]
+  }
+}

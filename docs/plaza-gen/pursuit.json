@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.0",
+  "template": "InteractiveCanvasStage",
+  "meta": {
+    "title": "警车追及位移时间图",
+    "subject": "物理",
+    "accent": "indigo",
+    "grade": "高中"
+  },
+  "pedagogy": {
+    "keyPoint": "追上时两条 x-t 图线相交；加速度越大、初速度差越小，追上越早。",
+    "misconceptions": [
+      "以为两车速度相等时就已经追上",
+      "以为加速度大就一定先追上",
+      "把 x-t 图线交点读成速度相等"
+    ],
+    "variables": [
+      "警车加速度 a",
+      "初速度差 Δv"
+    ]
+  },
+  "caption": {
+    "text": "拖动滑块看交点左移：加速度越大、速度差越小，追得越早。",
+    "tone": "insight"
+  },
+  "questionMeta": null,
+  "data": {
+    "kind": "programmable",
+    "formula": "½at² = s₀ + vt",
+    "formulaNote": "位移相等时追上",
+    "controls": [
+      {
+        "id": "a",
+        "key": "a",
+        "type": "slider",
+        "label": "警车加速度 a",
+        "min": 2,
+        "max": 6,
+        "step": 0.5,
+        "default": 4,
+        "unit": "m/s²"
+      },
+      {
+        "id": "dv",
+        "key": "dv",
+        "type": "slider",
+        "label": "初速度差 Δv",
+        "min": 2,
+        "max": 8,
+        "step": 0.5,
+        "default": 4,
+        "unit": "m/s"
+      }
+    ],
+    "telemetryScript": "const s0=20,a=params.a,v=params.dv;const tm=(v+Math.sqrt(v*v+2*a*s0))/a;const xm=0.5*a*tm*tm;const vm=a*tm;return {values:[{label:'追上时刻',value:tm.toFixed(1),unit:'s'},{label:'追上位置',value:xm.toFixed(0),unit:'m'},{label:'警车此时速度',value:vm.toFixed(1),unit:'m/s'}],formula:'½at² = s₀ + vt',note:tm>8?'追上时刻偏晚，交点靠近右侧':'两线交点即追上，此时车速已超前车',warn:tm>8};",
+    "drawScript": "const {width:w,height:h,params:p,theme:T,draw:D}=api;const s0=20,tMax=12,xMax=120;const L=74,R=w-48,TP=40,B=h-58;const X=t=>L+(R-L)*t/tMax,Y=x=>B-(B-TP)*x/xMax;const a=p.a,v=p.dv;const tm=(v+Math.sqrt(v*v+2*a*s0))/a,xm=0.5*a*tm*tm;for(let i=0;i<=4;i++){const gy=B-(B-TP)*i/4;D.dashedLine(L,gy,R,gy,{stroke:T.grid,width:1,opacity:0.7});}D.arrow(L,B,R,B,{stroke:T.ink,width:1.6});D.arrow(L,B,L,TP,{stroke:T.ink,width:1.6});D.label('t/s',R,B+24,{size:12,color:T.muted,align:'right'});D.label('x/m',L-10,TP-16,{size:12,color:T.muted,align:'left'});for(let i=0;i<=4;i++){const t=tMax*i/4;D.label(String(t),X(t),B+18,{size:12,color:T.muted,align:'center'});}for(let i=0;i<=3;i++){const xv=xMax*i/3;D.label(String(xv),L-12,Y(xv),{size:12,color:T.muted,align:'right'});}const vEnd=Math.min(tMax,(xMax-s0)/v);D.line(X(0),Y(s0),X(vEnd),Y(s0+v*vEnd),{stroke:T.muted,width:2.4});D.label(String(s0)+' m',X(0)+6,Y(s0)-14,{size:12,color:T.muted,align:'left'});const tA=Math.min(tMax,Math.sqrt(2*xMax/a));const pts=[];for(let i=0;i<=90;i++){const t=tA*i/90;pts.push({x:X(t),y:Y(0.5*a*t*t)});}D.curve(pts,{stroke:T.accent,width:2.6});D.dashedLine(X(tm),B,X(tm),Y(xm),{stroke:T.danger,width:1.4});D.dashedLine(L,Y(xm),X(tm),Y(xm),{stroke:T.danger,width:1.4});D.point(X(tm),Y(xm),{r:5.5,stroke:T.danger});D.pill('追上 '+tm.toFixed(1)+' s',X(tm)+8,Y(xm)-28,{size:13});const tp=tA*0.78;D.label('警车',X(tp)+12,Y(0.5*a*tp*tp),{size:13,color:T.accent,align:'left',weight:'600'});D.label('前车',X(vEnd)-8,Y(s0+v*vEnd)-16,{size:13,color:T.muted,align:'right',weight:'600'});"
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "1.0",
+  "template": "InteractiveCanvasStage",
+  "meta": {
+    "title": "单位圆与三角函数",
+    "subject": "数学",
+    "accent": "indigo",
+    "grade": "高中"
+  },
+  "pedagogy": {
+    "keyPoint": "单位圆上一点的坐标就是(cos θ, sin θ)，三角函数是圆周运动的投影。",
+    "misconceptions": ["以为 sin 的值可以大于 1", "把弧度制和角度制混着用"],
+    "variables": ["旋转角 θ"]
+  },
+  "caption": {
+    "text": "拖动角度，注意正弦投影的长度如何随象限改变符号。",
+    "tone": "hint"
+  },
+  "data": {
+    "kind": "unitCircle",
+    "formula": "sin θ = y,  cos θ = x",
+    "formulaNote": "单位圆定义",
+    "controls": [
+      {
+        "id": "angle",
+        "type": "slider",
+        "label": "旋转角 θ",
+        "min": 0,
+        "max": 360,
+        "step": 1,
+        "default": 45,
+        "unit": "°"
+      }
+    ],
+    "modes": [
+      { "id": "deg", "label": "角度制" },
+      { "id": "rad", "label": "弧度制" }
+    ],
+    "readouts": [
+      { "id": "sin", "label": "sin θ", "unit": "", "digits": 2 },
+      { "id": "cos", "label": "cos θ", "unit": "", "digits": 2 },
+      { "id": "tan", "label": "tan θ", "unit": "", "digits": 2 },
+      { "id": "rad", "label": "弧度", "unit": "rad", "digits": 2 }
+    ],
+    "critical": {
+      "label": "tan 无定义",
+      "value": 90,
+      "message": "角度接近 90° 时 tan 急剧增大并失去定义"
+    }
+  }
+}

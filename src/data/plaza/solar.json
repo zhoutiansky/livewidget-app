@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0",
+  "template": "InteractiveCanvasStage",
+  "meta": {
+    "title": "太阳直射点与昼夜长短",
+    "subject": "地理",
+    "accent": "sage",
+    "grade": "高中"
+  },
+  "pedagogy": {
+    "keyPoint": "太阳直射点在南北回归线间往返，决定晨昏线倾角与昼夜长短。",
+    "misconceptions": [
+      "误以为地轴倾角随季节改变",
+      "把直射点移动当成地球在晃动",
+      "认为昼夜长短由地球自转决定"
+    ],
+    "variables": [
+      "月份（太阳赤纬）",
+      "观测纬度"
+    ]
+  },
+  "caption": {
+    "text": "拖动月份看直射点南北移动；晨昏线与地轴夹角等于直射点纬度，北半球昼长随之变化。",
+    "tone": "insight"
+  },
+  "data": {
+    "kind": "programmable",
+    "formula": "δ = 23.44°·sin(2π(N−80)/365)",
+    "formulaNote": "太阳赤纬近似式",
+    "controls": [
+      {
+        "id": "month",
+        "key": "month",
+        "type": "slider",
+        "label": "月份",
+        "min": 1,
+        "max": 12,
+        "step": 0.5,
+        "default": 6,
+        "unit": "月"
+      },
+      {
+        "id": "lat",
+        "key": "lat",
+        "type": "slider",
+        "label": "观测纬度",
+        "min": 0,
+        "max": 66,
+        "step": 1,
+        "default": 40,
+        "unit": "°N"
+      }
+    ],
+    "telemetryScript": "const m=params.month,lat=params.lat; const N=(m-1)*30.44+15; const dec=23.44*Math.sin(2*Math.PI*(N-80)/365); const phi=lat*Math.PI/180,d=dec*Math.PI/180; const cosH=-Math.tan(phi)*Math.tan(d); let day; if(cosH<=-1){day=24;}else if(cosH>=1){day=0;}else{const H=Math.acos(cosH);day=24*H/Math.PI;} const warn=cosH<=-1||cosH>=1; return {values:[{label:'直射点',value:(dec>=0?'N':'S')+Math.abs(dec).toFixed(1),unit:'°'},{label:'昼长',value:day.toFixed(1),unit:'h'},{label:'晨昏线夹角',value:Math.abs(dec).toFixed(1),unit:'°'}],formula:'δ = 23.44°·sin(2π(N−80)/365)',note:warn?(day===24?'出现极昼':'出现极夜'):'北半球夏季昼长夜短',warn:warn};",
+    "drawScript": "const {width:w,height:h,params:p,theme:T,draw:D}=api; const m=p.month,N=(m-1)*30.44+15; const dec=23.44*Math.sin(2*Math.PI*(N-80)/365); const dr=dec*Math.PI/180; const tilt=23.44*Math.PI/180; const A=-Math.PI/2+tilt; const Eq=A+Math.PI/2; const S=tilt-dr; const Lp=S+Math.PI; const cx=w*0.55,cy=h*0.52,R=Math.min(w,h)*0.23; D.circle(cx,cy,R,{fill:T.accentSoft,stroke:T.line,width:2}); D.line(cx+Math.cos(A)*R*1.35,cy+Math.sin(A)*R*1.35,cx-Math.cos(A)*R*1.35,cy-Math.sin(A)*R*1.35,{stroke:T.muted,width:2}); D.line(cx-Math.cos(Eq)*R*1.05,cy-Math.sin(Eq)*R*1.05,cx+Math.cos(Eq)*R*1.05,cy+Math.sin(Eq)*R*1.05,{stroke:T.line,width:1.6}); for(const lat of [23.44,-23.44]){const lr=lat*Math.PI/180; const dd=R*Math.sin(lr); const gx=cx+Math.cos(A)*dd, gy=cy+Math.sin(A)*dd; const half=R*Math.cos(lr)*0.95; D.dashedLine(gx-Math.cos(Eq)*half,gy-Math.sin(Eq)*half,gx+Math.cos(Eq)*half,gy+Math.sin(Eq)*half,{stroke:T.muted,width:1.2,opacity:0.55});} const term=A-dr; D.line(cx-Math.cos(term)*R*1.15,cy-Math.sin(term)*R*1.15,cx+Math.cos(term)*R*1.15,cy+Math.sin(term)*R*1.15,{stroke:T.ink,width:2.2}); const px=cx+Math.cos(S)*R,py=cy+Math.sin(S)*R; D.circle(px,py,5,{fill:T.accent,stroke:'none'}); D.callout('直射点 '+dec.toFixed(1)+'°',cx+R*1.05,cy-R*0.85,{toX:px,toY:py}); const sunX=cx+Math.cos(S)*R*2.2,sunY=cy+Math.sin(S)*R*2.2; const nx=-Math.sin(Lp),ny=Math.cos(Lp); for(const off of [-0.45,0,0.45]){const sx=sunX+nx*R*off,sy=sunY+ny*R*off; const ex=sx+Math.cos(Lp)*R*1.45,ey=sy+Math.sin(Lp)*R*1.45; D.arrow(sx,sy,ex,ey,{stroke:T.accent,width:1.8,head:8});} D.label('太阳光',sunX,sunY-26,{size:14,color:T.muted,align:'center'}); D.label('昼',cx+Math.cos(S)*R*0.58,cy+Math.sin(S)*R*0.58,{size:18,color:T.ink,align:'center'}); D.label('夜',cx-Math.cos(S)*R*0.58,cy-Math.sin(S)*R*0.58,{size:18,color:T.muted,align:'center'}); D.pill('晨昏线夹角 '+Math.abs(dec).toFixed(1)+'°',w*0.22,h*0.86);"
+  }
+}

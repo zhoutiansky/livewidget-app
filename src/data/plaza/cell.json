@@ -1,0 +1,77 @@
+{
+  "schemaVersion": "1.0",
+  "template": "AnatomyBlockStage",
+  "meta": {
+    "title": "真核细胞交互解剖台",
+    "subject": "生物",
+    "accent": "sage",
+    "grade": "高中"
+  },
+  "pedagogy": {
+    "keyPoint": "区分动植物细胞，关键是看植物特有的细胞壁、叶绿体和大液泡。",
+    "misconceptions": ["以为植物细胞没有线粒体", "把细胞壁当成细胞膜"],
+    "variables": ["结构选择", "物种对比"]
+  },
+  "caption": {
+    "text": "对比模式下，只有植物细胞同时拥有细胞壁、叶绿体和大液泡。",
+    "tone": "insight"
+  },
+  "data": {
+    "kind": "anatomy",
+    "compare": true,
+    "variants": [
+      { "id": "animal", "label": "动物细胞" },
+      { "id": "plant", "label": "植物细胞" }
+    ],
+    "structures": [
+      {
+        "id": "membrane",
+        "name": "细胞膜",
+        "blurb": "选择透过性屏障，控制物质进出细胞",
+        "present": ["animal", "plant"]
+      },
+      {
+        "id": "nucleus",
+        "name": "细胞核",
+        "blurb": "遗传信息的控制中心，内藏DNA与核仁",
+        "present": ["animal", "plant"]
+      },
+      {
+        "id": "mitochondrion",
+        "name": "线粒体",
+        "blurb": "有氧呼吸主战场，把糖分变成ATP能量",
+        "present": ["animal", "plant"]
+      },
+      {
+        "id": "er",
+        "name": "内质网",
+        "blurb": "蛋白质与脂质的合成流水线，与核膜相连",
+        "present": ["animal", "plant"]
+      },
+      {
+        "id": "golgi",
+        "name": "高尔基体",
+        "blurb": "给蛋白质打包贴标签，再发往细胞各处",
+        "present": ["animal", "plant"]
+      },
+      {
+        "id": "cellWall",
+        "name": "细胞壁",
+        "blurb": "纤维素构成的刚性外壳，给植物细胞撑形",
+        "present": ["plant"]
+      },
+      {
+        "id": "chloroplast",
+        "name": "叶绿体",
+        "blurb": "光合作用车间，把光能转成有机物",
+        "present": ["plant"]
+      },
+      {
+        "id": "vacuole",
+        "name": "液泡",
+        "blurb": "储存水分与色素，撑起植物细胞的膨压",
+        "present": ["plant"]
+      }
+    ]
+  }
+}

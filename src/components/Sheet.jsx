@@ -140,7 +140,7 @@ export default function Sheet({ kind, model, onClose, onApply, setToast, onLoadP
                 <button
                   onClick={() => {
                     const parsed = check();
-                    if (parsed) onApply(parsed, 'JSON 校验通过，已渲染');
+                    if (parsed) onApply(parsed, '教具已载入');
                   }}
                   className="pill pill-accent !h-[56px] !text-[15px]"
                 >

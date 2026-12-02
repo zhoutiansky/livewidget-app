@@ -40,7 +40,8 @@ npm run dev          # http://127.0.0.1:5180
 /?preset=sushi|refraction|cell|unitcircle   # 直达教具页
  &theme=paper|board              # 主题
  &view=library|plaza             # 占位视图（第二轮填数据）
- &json=1                         # 直接打开 JSON 调试抽屉（Ctrl+Shift 之外的深链入口）
+ &json=1                         # 直接打开 JSON 调试抽屉
+ &cover=1                        # 封面采集模式：只渲染主白卡（隐藏顶栏/控件/Dock/遥测栏）
  &angle=35&mode=water2air        # 动态实验模板
  &variant=plant&compare=1        # 结构解剖模板
  &active=3                       # 时空叙事模板
@@ -56,6 +57,17 @@ npm run dev          # http://127.0.0.1:5180
 | 原题条件卡 | `questionMeta` 通过 `RailSlot` Context 注入 6 个 stage 的遥测栏（每个 stage 只多一行 `<RailFooter />`），`shrink-0 pt-5` 贴底，结构上不可能与 Dock 重叠 |
 | 小窗 | Web 端页内画中画（缩放克隆 Stage，`pointer-events:none`）；Electron 侧可接管 `window.__LW_PIP__ = { open, close, toggle, isOpen }` |
 | Design Tokens | `--shadow-dock-btn` / `--shadow-dock-input` / `--shadow-popover` 三组 iOS 悬浮阴影，统一 `#0F172A` 基底；画布 `#F6F7F9`、墨黑 `#111827`、发丝环 `rgba(15,23,42,0.07)`、卡片圆角 20 / 输入条 24 / 弹层 16 |
+
+## 第二棒：预览 / 持久化 / 广场 / 封面
+
+| 能力 | 实现 |
+| --- | --- |
+| 实时预览 | `npm run dev` → http://127.0.0.1:5180 （常驻，Vite HMR + `/api/generate` 同源中间件）。Live Canvas 插件仅支持工作区静态片段/文件，不支持挂载全栈 URL，故未接入 |
+| 我的教具库 | `src/lib/storage.js`：IndexedDB（`livewidget/library`），生成成功后 `upsertWidget` 自动落档；同标题视为微调原地更新；侧栏角标 + 库视图（秒开 / 重命名 / 删除 / 空状态）走同一份订阅 |
+| 全学科广场 | `src/lib/plaza.js` + `src/data/plaza/*.json`：10 件已验证教具打进 bundle，7 个学科胶囊筛选，点击秒开、**零模型请求**、离线可用 |
+| 2x 真实封面 | `scripts/make-covers.mjs`（Edge+CDP，`?cover=1` + dpr2）→ `scripts/crop-covers.py`（Pillow 等比裁切补白）→ `public/covers/*.webp`（10 件 × 双主题 = 20 张，单张 ≈3–10KB） |
+| 双主题贯通 | 颜色全部走 token；封面按主题切 `-dark` 变体；`<html>` 的 `data-theme` 随状态同步，滚动条/选区/body 底色不再残留浅色 |
+| 级联弹层 | 三态语义：`active`（已生效：主题色文字 + 右侧 ✓）/ `browse`（左栏正在浏览：中性底块）/ `idle`，双高亮消失 |
 
 ## 两种接入口
 

@@ -1,6 +1,8 @@
 import React from 'react';
 import Sidebar from './components/Sidebar.jsx';
-import HomeView, { PlaceholderView } from './components/HomeView.jsx';
+import HomeView from './components/HomeView.jsx';
+import LibraryView from './components/LibraryView.jsx';
+import PlazaView from './components/PlazaView.jsx';
 import Dock from './components/Dock.jsx';
 import Sheet from './components/Sheet.jsx';
 import AnnotationLayer from './components/AnnotationLayer.jsx';
@@ -9,8 +11,10 @@ import { Stage as TimelineStage, Controls as TimelineControls, makeInitialState 
 import { Stage as CanvasStage, Controls as CanvasControls, makeInitialState as canvasInit } from './stages/InteractiveCanvasStage.jsx';
 import { Stage as AnatomyStage, Controls as AnatomyControls, makeInitialState as anatomyInit } from './stages/AnatomyBlockStage.jsx';
 import { PRESETS } from './lib/presets.js';
+import { PLAZA, PLAZA_BY_KEY } from './lib/plaza.js';
 import { RailSlotProvider } from './lib/railSlot.jsx';
 import { loadAnchor, saveAnchor, toPayload } from './lib/curriculum.js';
+import { useLibrary, upsertWidget, renameLibraryItem, removeLibraryItem, listLibrary } from './lib/storage.js';
 import { shouldKeepBase } from './lib/intent.js';
 import { generateWidget, offlineRoute } from './lib/deepseek.js';
 import { validateWidget } from '../../livewidget-pedagogy-skill/scripts/contract.mjs';
@@ -27,6 +31,8 @@ const STAGE_META = {
 
 const PRESET_BY_KEY = Object.fromEntries(PRESETS.map((p) => [p.key, p]));
 const KEY_BY_TITLE = Object.fromEntries(PRESETS.map((p) => [p.model.meta.title, p.key]));
+const PLAZA_KEY_BY_TITLE = Object.fromEntries(PLAZA.map((p) => [p.widget.meta.title, p.key]));
+const keyOfTitle = (title) => KEY_BY_TITLE[title] || PLAZA_KEY_BY_TITLE[title];
 
 const TTL = (kind) => (kind === 'error' ? 3200 : 2000);
 const clampText = (s, n = 72) => (s && s.length > n ? `${s.slice(0, n)}…` : s);
@@ -46,7 +52,8 @@ function useFitScale() {
 function readUrlState() {
   const q = new URLSearchParams(window.location.search);
   const presetKey = q.get('preset');
-  const preset = PRESET_BY_KEY[presetKey] || PRESETS[0];
+  const plazaEntry = presetKey ? PLAZA_BY_KEY[presetKey] : null;
+  const preset = PRESET_BY_KEY[presetKey] || (plazaEntry ? { key: presetKey, model: plazaEntry.widget } : PRESETS[0]);
   const meta = STAGE_META[preset.model.template];
   const base = meta.init(preset.model);
   const theme = q.get('theme') === 'board' ? 'board' : 'paper';
@@ -58,6 +65,7 @@ function readUrlState() {
     model: preset.model,
     theme,
     json: q.get('json') === '1',
+    cover: q.get('cover') === '1',
     state: {
       ...base,
       ...(q.has('angle') ? { angle: Number(q.get('angle')) } : {}),
@@ -88,6 +96,9 @@ export default function App() {
   const [questionOpen, setQuestionOpen] = React.useState(false);
   const [pip, setPip] = React.useState(false);
 
+  const library = useLibrary();
+  const [cover] = React.useState(boot.cover);
+
   const [homePrompt, setHomePrompt] = React.useState('');
   const [dockPrompt, setDockPrompt] = React.useState('');
   const [gen, setGen] = React.useState({ busy: false, elapsed: 0, from: null });
@@ -115,6 +126,11 @@ export default function App() {
     window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
   }, [view, presetKey, theme]);
 
+  /* 把主题同步到 <html>，让 body / 滚动条 / 选区底色跟着一起变（index.html 里的初值是 paper） */
+  React.useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
   /* ── 学段学科：首页与内页共享 + localStorage 持久化 ── */
   const changeAnchor = (next) => {
     setAnchor(next);
@@ -129,7 +145,7 @@ export default function App() {
     }
     setModel(next);
     setStageState(STAGE_META[next.template].init(next));
-    const k = KEY_BY_TITLE[next.meta.title];
+    const k = keyOfTitle(next.meta.title);
     if (k) setPresetKey(k);
     if (message) notify('ok', message);
     return true;
@@ -147,6 +163,25 @@ export default function App() {
 
   const openPreset = (preset) => {
     loadPreset(preset);
+    setView('teach');
+  };
+
+  /** 广场 / 教具库统一入口：校验 → 上屏 → 进教具页；本地打开不弹 Toast */
+  const openWidget = (widget) => {
+    if (!widget) return;
+    const check = validateWidget(schema, widget);
+    if (!check.ok) {
+      notify('error', '这件教具的契约校验未通过，已跳过');
+      return;
+    }
+    setModel(widget);
+    setStageState(STAGE_META[widget.template].init(widget));
+    const k = keyOfTitle(widget.meta.title);
+    if (k) setPresetKey(k);
+    if (annotationRef.current) annotationRef.current.clear();
+    setAnnotating(false);
+    setSheet(null);
+    setToast(null);
     setView('teach');
   };
 
@@ -175,7 +210,8 @@ export default function App() {
       const base = from === 'home' ? null : shouldKeepBase(prompt, model) ? model : null;
       const res = await generateWidget({ prompt, current: base, curriculumAnchor: toPayload(anchor), signal: ac.signal });
       const repaired = (res.repairs || []).length;
-      const ok = applyModel(res.widget, repaired ? `已生成并自动修复 ${repaired} 处格式问题` : '已由模型实时生成并通过契约校验');
+      const ok = applyModel(res.widget, repaired ? `已为你生成交互教具（自动修复 ${repaired} 处格式）` : '已为你生成交互教具');
+      if (ok) upsertWidget(res.widget).catch(() => {});
       if (ok && from === 'home') {
         setView('teach');
         setHomePrompt('');
@@ -207,6 +243,17 @@ export default function App() {
     abortRef.current?.abort();
   };
 
+  /* 调试 / 自动化入口：教具库读写（回归脚本与演示种子都用它，不污染 UI） */
+  React.useEffect(() => {
+    window.__LW_LIBRARY__ = {
+      upsert: upsertWidget,
+      list: listLibrary,
+      remove: removeLibraryItem,
+      rename: renameLibraryItem,
+      open: (widget) => openWidget(widget),
+    };
+  });
+
   /* 小窗：Web 端先做页内画中画；同时把标准入口暴露给后续 Electron 置顶窗 */
   React.useEffect(() => {
     window.__LW_PIP__ = {
@@ -229,6 +276,35 @@ export default function App() {
   const questionCard = qm ? <QuestionCard qm={qm} onOpen={() => setQuestionOpen(true)} /> : null;
   const stageH = hasControls ? 682 : 785;
 
+  /* ?cover=1：隐藏顶栏 / 控件 / Dock / 遥测栏，只留主白卡内容区 —— 供封面裁切脚本按 2x 渲染 */
+  if (cover) {
+    return (
+      <div data-theme={theme} style={{ position: 'fixed', inset: 0, background: 'var(--canvas)', overflow: 'hidden' }}>
+        <div
+          data-cover
+          style={{
+            position: 'absolute',
+            left: '50%',
+            top: '50%',
+            width: W,
+            height: H,
+            transform: `scale(${scale}) translate(-50%, -50%)`,
+            transformOrigin: '0 0',
+            background: 'var(--canvas)',
+          }}
+        >
+          <section
+            className="absolute"
+            style={{ left: 168, top: 135, width: 1584, height: 682, overflow: 'hidden', background: 'var(--surface)' }}
+            data-cover-stage
+          >
+            <meta.Stage model={model} state={stageState} setState={() => {}} />
+          </section>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div data-theme={theme} style={{ position: 'fixed', inset: 0, background: 'var(--canvas)', overflow: 'hidden' }}>
       <div
@@ -246,7 +322,9 @@ export default function App() {
           fontFamily: 'var(--font-ui)',
         }}
       >
-        {view !== 'teach' && <Sidebar view={view} onNavigate={setView} theme={theme} onTheme={setTheme} />}
+        {view !== 'teach' && (
+          <Sidebar view={view} onNavigate={setView} theme={theme} onTheme={setTheme} libraryCount={library ? library.length : null} />
+        )}
 
         {view === 'home' && (
           <main className="relative min-w-0 flex-1" data-view="home">
@@ -261,13 +339,27 @@ export default function App() {
               elapsed={gen.from === 'home' ? gen.elapsed : 0}
               onOpenPreset={openPreset}
               onToast={({ kind, text }) => notify(kind, text)}
+              theme={theme}
             />
           </main>
         )}
 
-        {(view === 'library' || view === 'plaza') && (
-          <main className="relative min-w-0 flex-1" data-view={view}>
-            <PlaceholderView kind={view} />
+        {view === 'library' && (
+          <main className="relative min-w-0 flex-1" data-view="library">
+            <LibraryView
+              items={library}
+              onOpen={(rec) => openWidget(rec.widget)}
+              onRename={(rec, title) => renameLibraryItem(rec.id, title)}
+              onDelete={(rec) => removeLibraryItem(rec.id)}
+              onGoHome={() => setView('home')}
+              theme={theme}
+            />
+          </main>
+        )}
+
+        {view === 'plaza' && (
+          <main className="relative min-w-0 flex-1" data-view="plaza">
+            <PlazaView onOpen={(w) => openWidget(w)} theme={theme} />
           </main>
         )}
 

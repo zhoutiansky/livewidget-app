@@ -658,7 +658,7 @@ export default function ProgrammableStage({ model, state }) {
         )}
       </div>
 
-      <div className="flex w-[404px] shrink-0 flex-col px-8 py-7" style={{ borderLeft: '1px solid var(--hairline)' }}>
+      <div data-telemetry-rail className="flex w-[404px] shrink-0 flex-col px-8 py-7" style={{ borderLeft: '1px solid var(--hairline)' }}>
         <div className="label-xs">{model.data.formulaNote || '关系式'}</div>
         <div className="num mt-2 text-[22px] font-medium leading-tight" style={{ color: 'var(--ink)' }}>
           {telemetry.formula}

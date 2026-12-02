@@ -12,7 +12,7 @@ const NAV = [
   { id: 'plaza', label: '全学科广场', Icon: IconHat },
 ];
 
-export default function Sidebar({ view, onNavigate, theme, onTheme }) {
+export default function Sidebar({ view, onNavigate, theme, onTheme, libraryCount }) {
   return (
     <aside
       data-sidebar
@@ -54,6 +54,11 @@ export default function Sidebar({ view, onNavigate, theme, onTheme }) {
             >
               <Icon size={24} style={{ color: on ? 'var(--ink)' : 'var(--ink-2)' }} />
               <span>{label}</span>
+              {id === 'library' && libraryCount ? (
+                <span data-library-badge style={{ fontSize: 15, fontWeight: 500, color: 'var(--ink-3)' }}>
+                  ({libraryCount})
+                </span>
+              ) : null}
             </button>
           );
         })}
