@@ -1,4 +1,5 @@
 import React from 'react';
+import { RailFooter } from '../lib/railSlot.jsx';
 import ProgrammableStage, { ProgrammableControls, makeProgrammableState } from './ProgrammableStage.jsx';
 
 /**
@@ -540,6 +541,7 @@ function CanvasBody({ model, state }) {
             </div>
           )}
         </div>
+        <RailFooter />
       </div>
     </div>
   );

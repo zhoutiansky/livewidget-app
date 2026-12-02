@@ -87,8 +87,9 @@ export const HEALTH_EXPR = `(() => {
     out.layer = { trackIdx, cardIdx, trackBeforeCard: trackIdx >= 0 && cardIdx > trackIdx, opaque };
   }
 
-  /* Syntax 弧线：末端垂直入场 */
-  for (const path of document.querySelectorAll('svg path')) {
+  /* Syntax 弧线：末端垂直入场（只检查主白卡内的教学弧线；
+     Dock / 侧栏图标属于装饰性圆角路径，不参与「弧线入场」判定） */
+  for (const path of document.querySelectorAll('[data-stage-card] svg path')) {
     const d = path.getAttribute('d') || '';
     const m = d.match(/C\\s*([-\\d.]+)[ ,]([-\\d.]+)[ ,]([-\\d.]+)[ ,]([-\\d.]+)[ ,]([-\\d.]+)[ ,]([-\\d.]+)/);
     if (!m) continue;

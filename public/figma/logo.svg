@@ -1,0 +1,17 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Logo">
+<path id="Rectangle 10" d="M7.04 4.48V18.56C7.04 23.5085 11.0515 27.52 16 27.52C20.9485 27.52 24.96 23.5085 24.96 18.56V17.92" stroke-width="5.12" stroke-linecap="round" stroke="#95BAA9"/>
+<path id="Rectangle 11" d="M7.04 4.48V18.56C7.04 23.5085 11.0515 27.52 16 27.52" stroke-width="5.12" stroke-linecap="round" stroke="#5F68E1"/>
+<circle id="Ellipse 1" cx="24.96" cy="9.28" r="2.88" fill="#5F68E1"/>
+<g id="Ellipse 2" filter="url(#filter1_f_0_161)">
+<circle cx="25.76" cy="8.48" r="0.8" fill="white" fill-opacity="0.25"/>
+</g>
+</g>
+<defs>
+<filter id="filter1_f_0_161" x="23.68" y="6.4" width="4.16" height="4.16" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="0.64" result="effect1_foregroundBlur_0_161"/>
+</filter>
+</defs>
+</svg>

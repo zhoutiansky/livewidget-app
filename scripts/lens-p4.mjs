@@ -42,7 +42,7 @@ cdp.on('Runtime.consoleAPICalled', (p) => {
 const page = await openPage(cdp);
 const J = async (e) => JSON.parse(await evaluate(page, e));
 
-await goto(page, BASE, 1000);
+await goto(page, `${BASE}?preset=refraction`, 1000);
 const pos = await J(`(() => { const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='JSON'); const r=b.getBoundingClientRect(); return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2}); })()`);
 await click(page, pos.x, pos.y);
 await sleep(420);

@@ -1,4 +1,5 @@
 import React from 'react';
+import { RailFooter } from '../lib/railSlot.jsx';
 
 /**
  * ProgrammableStage — 宿主约束的可编程实验画布（kind: "programmable"）
@@ -701,6 +702,7 @@ export default function ProgrammableStage({ model, state }) {
             </div>
           )}
         </div>
+        <RailFooter />
       </div>
     </div>
   );

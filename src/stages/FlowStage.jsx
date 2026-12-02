@@ -1,4 +1,5 @@
 import React from 'react';
+import { RailFooter } from '../lib/railSlot.jsx';
 
 /**
  * FlowStage — Apple Freeform 风格「双行跑道」循环视图（fallbackMode: flow）
@@ -328,6 +329,7 @@ export default function FlowStage({ model, state, setState }) {
             </span>
           </div>
         </div>
+        <RailFooter />
       </aside>
     </div>
   );

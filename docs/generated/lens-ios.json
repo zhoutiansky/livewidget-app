@@ -8,11 +8,11 @@
     "grade": "初中"
   },
   "pedagogy": {
-    "keyPoint": "物距与焦距的比值，决定像的虚实、倒正与大小。",
+    "keyPoint": "凸透镜成像由物距与焦距共同决定，实像倒立、虚像正立。",
     "misconceptions": [
-      "以为物体越靠近透镜，像一定越大",
-      "以为虚像也能用光屏接收",
-      "以为 u=f 时成的是最大的像"
+      "认为物越近像一定越大",
+      "把虚像误认成光屏上能接到的像",
+      "忽略 u=f 时不成像"
     ],
     "variables": [
       "物距 u",
@@ -20,13 +20,13 @@
     ]
   },
   "caption": {
-    "text": "把物距从 2f 外一路拖到 f 内，像由缩小实像长成放大虚像。",
+    "text": "拖动物距与焦距：u>2f 缩小倒立实像，f<u<2f 放大倒立实像，u<f 正立虚像。",
     "tone": "insight"
   },
   "data": {
     "kind": "programmable",
     "formula": "1/f = 1/u + 1/v",
-    "formulaNote": "薄透镜成像公式",
+    "formulaNote": "凸透镜成像公式",
     "controls": [
       {
         "id": "u",
@@ -51,7 +51,7 @@
         "unit": "cm"
       }
     ],
-    "telemetryScript": "const u=params.u,f=params.f; const d=1/f-1/u; const hasV=Math.abs(d)>1e-6; const v=hasV?1/d:null; const m=hasV?v/u:null; const vals=[]; if(!hasV){vals.push({label:'像距 v',value:'∞'}); vals.push({label:'放大率',value:'—'}); vals.push({label:'成像',value:'不成像'});}else{vals.push({label:'像距 v',value:Math.abs(v).toFixed(1),unit:'cm'}); vals.push({label:'放大率',value:Math.abs(m).toFixed(2)}); vals.push({label:'成像',value:v>0?(Math.abs(m)>1?'倒立放大实像':'倒立缩小实像'):'正立放大虚像'});} const note=!hasV?'折射光线平行射出，既不成实像也不成虚像':(v>0?'实像在透镜另一侧，可用光屏承接':'虚像与物同侧，光屏接不到，只能透过透镜看'); return {values:vals,formula:'1/f = 1/u + 1/v',note:note,warn:Math.abs(u-f)<1};",
-    "drawScript": "const {width:w,height:h,params:p,theme:T,draw:D}=api; const cx=w*0.5,gy=h*0.56; const scale=w*0.42/64; const u=p.u,f=p.f; const d=1/f-1/u; const hasV=Math.abs(d)>1e-6; const v=hasV?1/d:null; const ho=h*0.16; const ox=cx-u*scale; const ty=gy-ho; const fx=f*scale; const ex=w-30; D.dashedLine(20,gy,w-20,gy,{stroke:T.muted,opacity:0.45}); D.lens(cx,gy,h*0.44,{type:'convex',bulge:0.28,width:2.4}); D.point(cx-fx,gy,{r:3.5,stroke:T.muted}); D.point(cx+fx,gy,{r:3.5,stroke:T.muted}); D.label('F',cx-fx,gy+20,{size:12,color:T.muted,align:'center'}); D.label('F2',cx+fx,gy+20,{size:12,color:T.muted,align:'center'}); D.label('2F',cx-2*fx,gy-18,{size:12,color:T.muted,align:'center'}); const k1=(gy-ty)/fx; const ey1=ty+k1*(ex-cx); D.ray(ox,ty,cx,ty,{color:T.accent,width:2,arrow:true,arrowAt:0.5}); D.ray(cx,ty,ex,Math.max(14,Math.min(h-14,ey1)),{color:T.accent,width:2,arrow:true,arrowAt:0.5}); const k2=(gy-ty)/(cx-ox); const ey2=gy+k2*(ex-cx); D.ray(ox,ty,ex,Math.max(14,Math.min(h-14,ey2)),{color:T.ink,width:2,arrow:true,arrowAt:0.5}); D.arrow(ox,gy,ox,ty,{stroke:T.ink,width:2.6,head:9}); D.pill('u='+u.toFixed(0)+'cm',ox,gy+34); if(hasV){ let ix=cx+v*scale; let hi=-ho*(v/u); ix=Math.max(40,Math.min(w-40,ix)); hi=Math.max(-h*0.44,Math.min(h*0.44,hi)); const iy=gy-hi; D.arrow(ix,gy,ix,iy,{stroke:v>0?T.accent:T.danger,width:2.6,head:9}); D.pill(v>0?'实像':'虚像',ix,iy+(v>0?-22:22)); if(v<0){ D.dashedLine(cx,ty,ix,ty+k1*(ix-cx),{stroke:T.danger,opacity:0.75}); D.dashedLine(cx,gy,ix,gy+k2*(ix-cx),{stroke:T.danger,opacity:0.75}); } } else { D.pill('不成像',cx+w*0.2,gy-h*0.36); }"
+    "telemetryScript": "const {u,f}=params; const denom=(1/f)-(1/u); const v=Math.abs(denom)<1e-9?null:1/denom; const m=v===null?null:v/u; let note=''; if(v===null){note='物在焦点，出射光平行，不成像';} else if(v>0){note='倒立实像，'+(Math.abs(m)>1?'放大':'缩小');} else {note='正立虚像，放大镜原理';} return {values:[{label:'像距 v',value:v===null?'∞':v.toFixed(1),unit:'cm'},{label:'放大率',value:m===null?'—':Math.abs(m).toFixed(2),unit:'×'},{label:'像的性质',value:v===null?'不成像':(v>0?'实像':'虚像'),unit:''}],formula:'1/f = 1/u + 1/v',note:note,warn:v===null||Math.abs(m||0)>2};",
+    "drawScript": "const {width:w,height:h,params:p,theme:T,draw:D}=api; const cx=w*0.5; const axisY=h*0.58; const denom=(1/p.f)-(1/p.u); const v=Math.abs(denom)<1e-9?null:1/denom; const maxRight=Math.max(45,Math.abs(v||0)); const scale=Math.min((cx-70)/60,(w-cx-70)/maxRight,8.5); const fpx=p.f*scale; const objX=cx-p.u*scale; const objH=Math.min(h*0.18,70); const objY=axisY-objH; D.dashedLine(40,axisY,w-40,axisY,{stroke:T.muted,opacity:0.45}); D.lens(cx,axisY,h*0.54,{type:'convex',bulge:Math.min(30,h*0.08),width:2.4}); D.label('凸透镜',cx,axisY-h*0.32,{size:15,color:T.ink,align:'center'}); D.point(cx-fpx,axisY,{r:3.5,stroke:T.muted}); D.point(cx+fpx,axisY,{r:3.5,stroke:T.muted}); D.label('F',cx-fpx,axisY+18,{size:13,color:T.muted,align:'center'}); D.label('F',cx+fpx,axisY+18,{size:13,color:T.muted,align:'center'}); D.point(cx-2*fpx,axisY,{r:2.5,stroke:T.muted}); D.point(cx+2*fpx,axisY,{r:2.5,stroke:T.muted}); D.label('2F',cx-2*fpx,axisY+18,{size:12,color:T.muted,align:'center'}); D.label('2F',cx+2*fpx,axisY+18,{size:12,color:T.muted,align:'center'}); D.arrow(objX,axisY,objX,objY,{stroke:T.accent,width:2.6,head:8}); D.label('物',objX,objY-14,{size:14,color:T.accent,align:'center'}); D.line(objX,objY,cx,objY,{stroke:T.accent,width:2.2}); const xEnd=w-40; const t1=(xEnd-cx)/fpx; const yEnd=objY+t1*(axisY-objY); D.ray(cx,objY,xEnd,yEnd,{color:T.accent,width:2.2,arrow:true,arrowAt:0.65}); D.line(objX,objY,cx,axisY,{stroke:T.accent,width:2.2}); const yEnd2=axisY+(axisY-objY)*(xEnd-cx)/(cx-objX); D.line(cx,axisY,xEnd,yEnd2,{stroke:T.accent,width:2.2}); if(v!==null){ const m=-v/p.u; const imgX=cx+v*scale; const imgY=axisY-m*objH; D.arrow(imgX,axisY,imgX,imgY,{stroke:T.danger,width:2.4,head:7}); D.label(v>0?'实像':'虚像',imgX,imgY+(v>0?18:-16),{size:14,color:T.danger,align:'center'}); if(v<0){ D.dashedLine(cx,objY,imgX,imgY,{stroke:T.danger,opacity:0.55,width:1.6}); D.dashedLine(cx,axisY,imgX,imgY,{stroke:T.danger,opacity:0.55,width:1.6}); } } else { D.label('不成像',cx+90,axisY-h*0.28,{size:15,color:T.danger,align:'center'}); }"
   }
 }

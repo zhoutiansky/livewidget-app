@@ -1,6 +1,8 @@
 # LiveWidget 沙盒 · 本地可视化验证台
 
-86 寸教室大屏（1920×1080 基准）教学 GenUI 的**验收用**单页沙盒：固定 OS 外壳 + 3 大模板 + 严格 JSON 数据注入。
+86 寸教室大屏（1920×1080 基准）教学 GenUI 的**验收用**应用外壳：首页 + 教具页双视图、3 大模板渲染内核、严格 JSON 数据注入。
+
+`/ ` 默认进首页，`?preset=` 直达教具页；外壳为 Phase 1 · 第一棒交付，内核（stage 渲染 / 防碰撞 / 沙盒 / 自愈）未改动一行逻辑。
 
 ```bash
 npm install
@@ -9,26 +11,51 @@ npm run dev          # http://127.0.0.1:5180
 
 > 本机 npm 出网正常，但**子进程创建被运行环境限制**（`spawn EPERM`），因此 `npm install` 需要加 `--ignore-scripts`；`esbuild.exe` 在启动 dev server 时会被拉起，若在受限 shell 内运行需放开进程权限。
 
-## 版式（上观下控）
+## 版式（Figma 01 / 02 / 03 还原）
 
-| 区域 | 高度 | 内容 |
+### 首页（`/`）
+
+| 区域 | 尺寸 | 内容 |
 | --- | --- | --- |
-| 顶部 | 92px | 左上：无边框大号标题 + 学科微色标签 + 学段/模板名；右上：教学提示（纯展示，**无任何按钮**） |
-| 中上 65% | 700px | `UI 信息区`：主视觉 / 直接操弄画布（模板渲染区） |
-| 下半 15% | 132px | `控件交互区`：时间轴 / 滑块 / 分段胶囊；热区全部 ≥ 56px；无控件时自动折叠 |
-| 最底 | — | 居中三胶囊：`预设 + JSON` ｜ `✨ 输入需求实时生成` ｜ `批注 / 重置 / 浅深色切换` |
+| 左侧导航栏 | 248px 固定 | Logo + `灵境教具台 / LIVEWIDGET`；中下部 3 个导航项（新建教具 / 我的教具库 / 全学科广场，52px 高，12px 圆角）；底部「浅色 / 黑板」iOS 分段控件 |
+| 主舞台 | 1920−248 | 「从灵感开始」胶囊 → 32px 主标题 → 18px 副标题；4 张 342×266 推荐卡（点击直达对应预设）；1440px 悬浮输入条（含学段学科级联触发器、语音、发送） |
 
-整页 `1920×1080` 固定舞台按视口等比缩放，`overflow:hidden` —— 任何分辨率下都**不出现页面滚动条**。
+### 教具页（`?preset=`）
+
+| 区域 | 坐标 | 内容 |
+| --- | --- | --- |
+| 顶栏 | 168, 51 | 左下：学科标签（学科点缀色）+ 24px 主标题；右侧：教学提示轻文案（单行省略） |
+| 主白卡 | 168, 135 | 1584 × 682：渲染内核 + 批注层 + 右侧遥测栏（**原题条件卡挂在遥测栏文档流底端**） |
+| 控件交互区 | 168, 825 | 1584 × 95：滑块 / 推演 / 分段胶囊，热区 ≥ 56px；无控件时白卡吃满到 785 |
+| 三胶囊 Dock | 居中, 944 | 左 `← 返回首页` ｜ 中 `学段学科 ∨ │ 输入框 │ 语音 │ 发送/中止`（1016px）｜ 右 `批注 / 刷新 / 小窗` |
+
+整页 `1920×1080` 固定舞台按视口等比缩放，`overflow:hidden` —— 1280×720 → 4K 横屏均无滚动条；不做手机竖屏适配。
+
+> 与设计稿的唯一偏差：主白卡高 **682**（设计稿灰盒 618）。618 会让时空叙事模板右栏溢出 64px（实测 scrollHeight 502 / client 438，教学要点被切），因此按内核真实内容定高，Dock 仍保持设计稿的 y=944。
 
 ## 状态可通过 URL 复现（便于回归与截图）
 
 ```
-/?preset=sushi|refraction|cell|unitcircle
- &theme=paper|board
+/                                # 首页（默认）
+/?preset=sushi|refraction|cell|unitcircle   # 直达教具页
+ &theme=paper|board              # 主题
+ &view=library|plaza             # 占位视图（第二轮填数据）
+ &json=1                         # 直接打开 JSON 调试抽屉（Ctrl+Shift 之外的深链入口）
  &angle=35&mode=water2air        # 动态实验模板
  &variant=plant&compare=1        # 结构解剖模板
  &active=3                       # 时空叙事模板
 ```
+
+## 外壳契约（第一棒）
+
+| 能力 | 实现 |
+| --- | --- |
+| 路由 | `view` ∈ `home / teach / library / plaza`；教具页全幅（无侧栏），返回首页由 Dock 左胶囊承担 |
+| 学段学科级联 | `src/components/CurriculumPicker.jsx`：464×250 毛玻璃弹层，左学段 / 右学科（小学不含物理化学），首项「自动识别」；首页与内页共享状态并持久化到 `localStorage: livewidget.curriculumAnchor` |
+| 生成链路 | 首页大输入框与 Dock 中胶囊共用一条链路：回车提交 → 实时秒表（tabular-nums）→ 红色中止按钮（AbortController）→ 成功自动跳教具页；`NO_KEY` 时落同主题离线预设 |
+| 原题条件卡 | `questionMeta` 通过 `RailSlot` Context 注入 6 个 stage 的遥测栏（每个 stage 只多一行 `<RailFooter />`），`shrink-0 pt-5` 贴底，结构上不可能与 Dock 重叠 |
+| 小窗 | Web 端页内画中画（缩放克隆 Stage，`pointer-events:none`）；Electron 侧可接管 `window.__LW_PIP__ = { open, close, toggle, isOpen }` |
+| Design Tokens | `--shadow-dock-btn` / `--shadow-dock-input` / `--shadow-popover` 三组 iOS 悬浮阴影，统一 `#0F172A` 基底；画布 `#F6F7F9`、墨黑 `#111827`、发丝环 `rgba(15,23,42,0.07)`、卡片圆角 20 / 输入条 24 / 弹层 16 |
 
 ## 两种接入口
 
@@ -65,7 +92,17 @@ npm run dev          # http://127.0.0.1:5180
 
 ```
 src/
-  App.jsx                     外壳：上观下控布局 / 抽屉 / 批注 / 主题
+  App.jsx                     外壳：首页/教具页路由 / 生成链路 / 抽屉 / 批注 / 主题 / 小窗
+  components/Sidebar.jsx      左侧导航 + 浅色/黑板分段控件
+  components/HomeView.jsx     首页主舞台（hero / 4 推荐卡 / 悬浮输入条）
+  components/PromptBar.jsx    首页与 Dock 共用的输入条（级联 + 语音 + 发送/中止 + 秒表）
+  components/Dock.jsx         教具页三胶囊悬浮 Dock
+  components/QuestionCard.jsx 原题条件卡（注入遥测栏底部）
+  components/CurriculumPicker.jsx 学段·学科级联弹层
+  lib/curriculum.js           学段学科数据 + localStorage 持久化
+  lib/railSlot.jsx            遥测栏底部插槽（Context，零侵入 6 个 stage）
+  lib/intent.js               生成意图判定（微调 vs 新建 → 是否带基准）
+  lib/icons.jsx               Figma 图标集（currentColor，随主题反色）
   index.css                   Design Tokens（纸感 + 暖黑板、学科点缀色、tabular-nums）
   stages/TimelineMapStage.jsx      时空叙事（矢量行迹 + 情绪曲线）
   stages/InteractiveCanvasStage.jsx 动态实验（折射 / 单位圆，rAF 60fps）
@@ -88,7 +125,10 @@ scripts/
   check-generate.mjs          生成态：无 Key 报错文案 + 离线兜底
   verify-r3.mjs               年份留白 / 文字遮罩 / 触控网格 / 整圈高亮 / 降级布局
   stress.mjs                  前瞻压力：10/16 节点滚动、10 结构滚动、10 概念卡、θ=90°
-  qa-regression.mjs           【永久回归】往返切页 + 按钮矩阵 + 批注落点（69 项，失败即退出 1）
+  qa-regression.mjs           【永久回归】首页外壳 + 往返切页 + 按钮矩阵 + 批注落点（105 项，失败即退出 1）
+  first-baton-check.mjs       第一棒四态截图（首页 / 教具页 / 级联弹层 / 小窗）
+  p1-question-shot.mjs        真题模式归位验图（原题条件卡在主白卡内、与 Dock 零重叠）
+  p1-guard-check.mjs          交互护栏（空输入 / 无 Key 兜底 / 深色外观）
   ios-shots.mjs               iPadOS 视觉验收：轨道/徽章/句式弧线/胶囊（20 项断言）
   ai-smoke.mjs                真实 API 冒烟：生成 → 注入 → 交互断言 → 截图（LW_REUSE=1 复用已生成 JSON）
   test-server.mjs             服务端逻辑自测（NO_KEY / BAD_KEY / 修复）

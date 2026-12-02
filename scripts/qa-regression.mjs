@@ -81,26 +81,83 @@ async function clickByText(text, { nth = 0 } = {}) {
   await click(page, pos.x, pos.y);
 }
 
-async function switchPreset(title) {
-  const opened = await J(`(() => {
-    const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes(' · '));
-    if (!b) return 'null';
-    const r = b.getBoundingClientRect();
-    return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
-  })()`);
-  if (!opened) throw new Error('找不到预设胶囊');
-  await click(page, opened.x, opened.y);
-  await sleep(320);
-  await clickByText(title);
-  if (!(await waitTitle(title))) throw new Error(`切换模板失败：${title}`);
+const PRESET_BY_TITLE = {
+  '苏轼行迹与情绪图谱': 'sushi',
+  '光的折射与全反射': 'refraction',
+  '真核细胞交互解剖台': 'cell',
+  '单位圆与三角函数': 'unitcircle',
+};
+
+/** 新版外壳：教具页没有侧栏也没有预设胶囊，切换走「返回首页 → 点推荐卡」这条真实路径 */
+async function switchPreset(title, p = page) {
+  const key = PRESET_BY_TITLE[title];
+  if (!key) throw new Error(`未知预设：${title}`);
+  const back = await J(
+    `(() => { const b = document.querySelector('[data-testid="dock-back"]'); if (!b) return 'null';
+      const r = b.getBoundingClientRect(); return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 }); })()`,
+    p,
+  );
+  if (back) {
+    await click(p, back.x, back.y);
+    await sleep(320);
+  }
+  const pos = await J(
+    `(() => { const b = document.querySelector('[data-showcase="${key}"]'); if (!b) return 'null';
+      const r = b.getBoundingClientRect(); return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 }); })()`,
+    p,
+  );
+  if (!pos) throw new Error(`找不到推荐卡：${key}`);
+  await click(p, pos.x, pos.y);
+  if (!(await waitTitle(title, p))) throw new Error(`切换模板失败：${title}`);
   await sleep(280);
+}
+
+/** 主题切换已移入首页侧栏（设计稿 02 的教具页无侧栏），因此往返一次首页 */
+async function setTheme(target, p = page) {
+  const back = await J(
+    `(() => { const b = document.querySelector('[data-testid="dock-back"]'); if (!b) return 'null';
+      const r = b.getBoundingClientRect(); return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 }); })()`,
+    p,
+  );
+  if (back) {
+    await click(p, back.x, back.y);
+    await sleep(320);
+  }
+  const pos = await J(
+    `(() => { const b = document.querySelector('[data-theme-set="${target}"]'); if (!b) return 'null';
+      const r = b.getBoundingClientRect(); return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 }); })()`,
+    p,
+  );
+  if (!pos) throw new Error('找不到主题切换');
+  await click(p, pos.x, pos.y);
+  await sleep(380);
+  await switchPreset('苏轼行迹与情绪图谱', p);
 }
 
 const globalScroll = () =>
   J(`JSON.stringify({ sh: document.documentElement.scrollHeight, sw: document.documentElement.scrollWidth, ih: innerHeight, iw: innerWidth })`);
 
+/* ══════════ 0. 首页外壳 ══════════ */
+await goto(page, BASE, 1400);
+const home = await J(`(() => {
+  const r = (s) => { const el = document.querySelector(s); if (!el) return null; const b = el.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }; };
+  return JSON.stringify({
+    view: document.querySelector('[data-view]')?.getAttribute('data-view'),
+    sidebar: r('[data-sidebar]'),
+    cards: document.querySelectorAll('[data-showcase]').length,
+    prompt: r('[data-prompt-bar="home"]'),
+    dock: r('[data-dock]'),
+    title: document.querySelector('h1')?.textContent.trim(),
+  });
+})()`);
+assert(home.view === 'home', '默认进入首页', home.view);
+assert(home.sidebar && home.sidebar.w === 248, '首页左侧导航栏宽 248', home.sidebar);
+assert(home.cards === 4, '首页 4 张推荐教具卡', home.cards);
+assert(home.prompt && home.prompt.w === 1440, '首页输入条宽 1440', home.prompt);
+assert(!home.dock, '首页不出现教具页 Dock', home.dock);
+
 /* ══════════ 1. 往返切页压力路径 ══════════ */
-await goto(page, BASE, 1200);
+await switchPreset('苏轼行迹与情绪图谱');
 await waitTitle('苏轼行迹与情绪图谱');
 for (const title of ['光的折射与全反射', '真核细胞交互解剖台', '单位圆与三角函数', '苏轼行迹与情绪图谱']) {
   await switchPreset(title);
@@ -141,12 +198,9 @@ checkHealth(await evaluate(page, HEALTH_EXPR), assert, 'sushi');
 await screenshot(page, `${SHOTS}/qa-sushi-return.png`);
 
 /* ══════════ 3. 深浅色往返后复测 ══════════ */
-const themeBtn = await centerOf('[aria-label^="切换"]');
-await click(page, themeBtn.x, themeBtn.y);
-await sleep(420);
+await setTheme('board');
 assert(await evaluate(page, `!!document.querySelector('[data-theme="board"]')`), '切换到暖黑板深色模式');
-await click(page, themeBtn.x, themeBtn.y);
-await sleep(420);
+await setTheme('paper');
 assert(await evaluate(page, `!!document.querySelector('[data-theme="paper"]')`), '切回纸感浅色模式');
 const g2 = await curveGeometry();
 assert(g2.labelsOk && g2.dotsOk, '深浅色往返后几何仍然正确', g2);
@@ -310,7 +364,7 @@ await sleep(240);
 async function hitTest({ label, width, height, dpr = 1, expectLetters = true }) {
   const p = await openPage(cdp, { width, height, dpr });
   try {
-    await goto(p, BASE, 1300);
+    await goto(p, `${BASE}?preset=sushi`, 1300);
     const enabled = await evaluate(p, `!!document.querySelector('[data-annotation-canvas]')`);
     if (!enabled) throw new Error('canvas 未挂载');
     await clickAt('[aria-label="批注"]', p);
@@ -503,10 +557,8 @@ if (resizeTest) {
 const GEN = 'D:/agent工作区/livewidget-sandbox/docs/generated';
 
 async function injectWidget(widget) {
-  await goto(page, BASE, 1000);
-  const pos = await J(`(() => { const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='JSON'); const r=b.getBoundingClientRect(); return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2}); })()`);
-  await click(page, pos.x, pos.y);
-  await sleep(400);
+  await goto(page, `${BASE}?preset=sushi&json=1`, 1000);
+  await sleep(320);
   await evaluate(
     page,
     `(() => { const ta=document.querySelector('textarea'); const set=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;

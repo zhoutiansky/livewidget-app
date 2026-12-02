@@ -1,4 +1,5 @@
 import React from 'react';
+import { RailFooter } from '../lib/railSlot.jsx';
 
 /**
  * TimelineMapStage — 时空叙事模板（语文 / 历史 / 地理）
@@ -227,6 +228,7 @@ export function Stage({ model, state, setState }) {
                 {model.pedagogy.keyPoint}
               </p>
             </div>
+            <RailFooter />
           </div>
         </aside>
       </div>

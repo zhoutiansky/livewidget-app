@@ -12,7 +12,9 @@
     "validate": "node ../livewidget-pedagogy-skill/scripts/validate-fixtures.mjs",
     "qa": "node scripts/qa-regression.mjs",
     "qa:verify": "node scripts/verify.mjs",
-    "qa:stress": "node scripts/stress.mjs"
+    "qa:stress": "node scripts/stress.mjs",
+    "qa:shell": "node scripts/first-baton-check.mjs",
+    "qa:question": "node scripts/p1-question-shot.mjs"
   },
   "dependencies": {
     "react": "18.3.1",

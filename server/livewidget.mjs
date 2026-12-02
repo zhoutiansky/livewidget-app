@@ -178,7 +178,7 @@ export function readSkill(skillDir) {
 
 /* ────────────────────────── DeepSeek ────────────────────────── */
 
-function buildMessages({ skill, schema, prompt, current, feedback }) {
+function buildMessages({ skill, schema, prompt, current, curriculumAnchor, feedback }) {
   const system = [
     skill,
     '',
@@ -191,6 +191,14 @@ function buildMessages({ skill, schema, prompt, current, feedback }) {
   ].join('\n');
 
   const userLines = [`教师需求：${prompt}`];
+  // 课标锚点是「软兜底」：只在输入未指明学段/学科时补齐上下文；
+  // 输入自带明确跨学科特征（英文句 / 化学式 / 朝代）时以输入为准，锚点不得串台。
+  if (curriculumAnchor && curriculumAnchor.grade && curriculumAnchor.subject) {
+    userLines.push(
+      '',
+      `课标锚点（软兜底，仅在需求未指明学段/学科、或课标深浅有歧义时遵循）：${curriculumAnchor.grade} · ${curriculumAnchor.subject}`,
+    );
+  }
   if (current) {
     userLines.push('', '在下面这份现有教具上做微调（保持结构合法）：', JSON.stringify(current));
   }
@@ -284,6 +292,14 @@ async function readBody(req) {
   }
 }
 
+/** 只接受 {grade, subject} 两个短字符串，其余字段一律丢弃（防止前端塞任意上下文进来） */
+function normAnchor(v) {
+  if (!v || typeof v !== 'object') return null;
+  const grade = typeof v.grade === 'string' ? v.grade.trim().slice(0, 8) : '';
+  const subject = typeof v.subject === 'string' ? v.subject.trim().slice(0, 8) : '';
+  return grade && subject ? { grade, subject } : null;
+}
+
 export async function handleGenerate({ req, res, env, root }) {
   if (req.method === 'OPTIONS') return send(res, 204, {});
   if (req.method !== 'POST') return send(res, 405, { ok: false, code: 'METHOD', message: '只接受 POST' });
@@ -344,7 +360,14 @@ export async function handleGenerate({ req, res, env, root }) {
     try {
       const { raw, usage, ms, finishReason } = await callModel({
         ...cfg,
-        messages: buildMessages({ skill, schema, prompt, current: body.current, feedback }),
+        messages: buildMessages({
+          skill,
+          schema,
+          prompt,
+          current: body.current,
+          curriculumAnchor: normAnchor(body.curriculumAnchor),
+          feedback,
+        }),
       });
 
       let parsed;

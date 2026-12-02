@@ -45,7 +45,7 @@ if (!s.includes('通用 UI 体检（flow / syntax）')) {
 const GEN = 'D:/agent工作区/livewidget-sandbox/docs/generated';
 
 async function injectWidget(widget) {
-  await goto(page, BASE, 1000);
+  await goto(page, `${BASE}?preset=sushi`, 1000);
   const pos = await J(\`(() => { const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='JSON'); const r=b.getBoundingClientRect(); return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2}); })()\`);
   await click(page, pos.x, pos.y);
   await sleep(400);

@@ -30,68 +30,129 @@
     system-ui, sans-serif;
   --font-num: 'InterLocal', 'Inter', 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
   --radius-card: 20px;
+  --radius-nav: 12px;
+  --radius-prompt: 24px;
+  --radius-popover: 16px;
 }
 
+/* ── 浅色（Figma 唯一真源：画布 #F6F7F9 / 墨黑 #111827 / 发丝环 15,23,42,0.07） ── */
 [data-theme='paper'] {
-  --canvas: #f5f5f7;
+  --canvas: #f6f7f9;
   --surface: #ffffff;
   --surface-2: #fafafc;
-  --hairline: rgba(0, 0, 0, 0.05);
-  --hairline-strong: rgba(0, 0, 0, 0.1);
-  --ink: #18181b;
-  --ink-2: #515154;
-  --ink-3: #86868b;
-  /* iOS 分层：贴地薄影 + 大半径漫射，靠光影而不是边框区分层级 */
-  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.03), 0 8px 24px rgba(0, 0, 0, 0.04);
-  --shadow-float: 0 4px 16px rgba(0, 0, 0, 0.05), 0 16px 40px rgba(0, 0, 0, 0.06);
-  --fill: rgba(0, 0, 0, 0.05);
-  --fill-strong: rgba(0, 0, 0, 0.08);
+  --subtle: #eef1f5;
+  --hairline: rgba(15, 23, 42, 0.07);
+  --hairline-strong: rgba(15, 23, 42, 0.12);
+  --ink: #111827;
+  --ink-2: #525b6b;
+  --ink-3: #8a93a3;
+  --fill: rgba(15, 23, 42, 0.05);
+  --fill-strong: rgba(15, 23, 42, 0.08);
   --ease-ios: cubic-bezier(0.22, 1, 0.36, 1);
   --grid-dot: rgba(15, 23, 42, 0.055);
   --track: rgba(15, 23, 42, 0.09);
+
+  /* 卡片投影（Figma 卡片投影 token） */
+  --shadow-card:
+    0 2px 6px -1px rgba(15, 23, 42, 0.02),
+    0 12px 28px -4px rgba(15, 23, 42, 0.06),
+    0 24px 48px -8px rgba(15, 23, 42, 0.02);
+  --shadow-float: 0 4px 16px rgba(15, 23, 42, 0.05), 0 16px 40px rgba(15, 23, 42, 0.06);
+
+  /* ── iOS 悬浮三件套：统一 #0F172A 冷深灰基底，禁止单层重黑影 ── */
+  --shadow-dock-btn:
+    0 0 0 1px rgba(15, 23, 42, 0.05),
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 4px 12px -2px rgba(15, 23, 42, 0.06);
+  --shadow-dock-input:
+    0 0 0 1px rgba(15, 23, 42, 0.06),
+    0 2px 4px rgba(15, 23, 42, 0.04),
+    0 8px 20px -4px rgba(15, 23, 42, 0.07);
+  --shadow-popover:
+    0 0 0 1px rgba(15, 23, 42, 0.06),
+    0 2px 6px -1px rgba(15, 23, 42, 0.05),
+    0 12px 28px -4px rgba(15, 23, 42, 0.1),
+    0 24px 48px -8px rgba(15, 23, 42, 0.06);
+
   --sage-paper: #f2f8f5;
   --sage-ink: #2f6b4f;
   --sage-line: rgba(63, 131, 99, 0.45);
   --warn: #b4622f;
   --warn-weak: rgba(180, 98, 47, 0.09);
   --warn-line: rgba(180, 98, 47, 0.28);
+  --glass: rgba(255, 255, 255, 0.9);
+
+  /* 主操作（发送按钮）：墨黑实心 + 白图标 */
+  --action-primary: #18181b;
+  --action-ink: #ffffff;
+  /* 分段控件滑块：浅色下纯白，深色下提亮一档，否则底槽与滑块糊成一片 */
+  --seg-knob: #ffffff;
+  --seg-knob-shadow: 0 1px 2px rgba(15,23,42,0.06), 0 3px 8px rgba(15,23,42,0.06);
 }
 
+/* ── 暖黑板（同一套层级语义，仅换材质；阴影不得用冷灰，否则深色下不可见） ── */
 [data-theme='board'] {
   --canvas: #14161a;
   --surface: #1d2026;
   --surface-2: #22262d;
-  --hairline: rgba(255, 255, 255, 0.07);
-  --hairline-strong: rgba(255, 255, 255, 0.12);
+  --subtle: #262b33;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --hairline-strong: rgba(255, 255, 255, 0.14);
   --ink: #f3f4f6;
   --ink-2: #b7bbc3;
-  --ink-3: #797d86;
-  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.22), 0 8px 24px rgba(0, 0, 0, 0.28);
-  --shadow-float: 0 6px 20px rgba(0, 0, 0, 0.34), 0 18px 44px rgba(0, 0, 0, 0.4);
+  --ink-3: #8b9099;
   --fill: rgba(255, 255, 255, 0.07);
   --fill-strong: rgba(255, 255, 255, 0.11);
   --ease-ios: cubic-bezier(0.22, 1, 0.36, 1);
   --grid-dot: rgba(255, 255, 255, 0.06);
   --track: rgba(255, 255, 255, 0.12);
+
+  --shadow-card:
+    0 2px 6px -1px rgba(0, 0, 0, 0.24),
+    0 12px 28px -4px rgba(0, 0, 0, 0.32),
+    0 24px 48px -8px rgba(0, 0, 0, 0.22);
+  --shadow-float: 0 6px 20px rgba(0, 0, 0, 0.34), 0 18px 44px rgba(0, 0, 0, 0.4);
+
+  --shadow-dock-btn:
+    0 0 0 1px rgba(255, 255, 255, 0.07),
+    0 1px 2px rgba(0, 0, 0, 0.3),
+    0 4px 12px -2px rgba(0, 0, 0, 0.36);
+  --shadow-dock-input:
+    0 0 0 1px rgba(255, 255, 255, 0.09),
+    0 2px 4px rgba(0, 0, 0, 0.32),
+    0 8px 20px -4px rgba(0, 0, 0, 0.42);
+  --shadow-popover:
+    0 0 0 1px rgba(255, 255, 255, 0.09),
+    0 2px 6px -1px rgba(0, 0, 0, 0.36),
+    0 12px 28px -4px rgba(0, 0, 0, 0.46),
+    0 24px 48px -8px rgba(0, 0, 0, 0.4);
+
   --sage-paper: rgba(116, 180, 143, 0.12);
   --sage-ink: #8fcba8;
   --sage-line: rgba(116, 180, 143, 0.42);
   --warn: #e0a06a;
   --warn-weak: rgba(224, 160, 106, 0.12);
   --warn-line: rgba(224, 160, 106, 0.32);
+  --glass: rgba(34, 38, 45, 0.9);
+
+  /* 深色下反转主操作，保证按钮仍然「实心高对比」 */
+  --action-primary: #f3f4f6;
+  --action-ink: #14161a;
+  --seg-knob: #3b424c;
+  --seg-knob-shadow: 0 1px 2px rgba(0,0,0,0.35), 0 3px 10px rgba(0,0,0,0.3);
 }
 
-/* 学科点缀色：paper */
-[data-theme='paper'][data-accent='inkTeal'] { --accent: #2f7670; --accent-weak: rgba(47, 118, 112, 0.09); --accent-line: rgba(47, 118, 112, 0.26); }
-[data-theme='paper'][data-accent='indigo'] { --accent: #5b5ce6; --accent-weak: rgba(91, 92, 230, 0.08); --accent-line: rgba(91, 92, 230, 0.24); }
-[data-theme='paper'][data-accent='sage'] { --accent: #3f8363; --accent-weak: rgba(63, 131, 99, 0.09); --accent-line: rgba(63, 131, 99, 0.25); }
-[data-theme='paper'][data-accent='terracotta'] { --accent: #c27246; --accent-weak: rgba(194, 114, 70, 0.09); --accent-line: rgba(194, 114, 70, 0.25); }
+/* 学科点缀色：纸感（同一份色值同时服务于首页卡片与教具页，元素自带 data-accent 即可） */
+[data-accent='inkTeal'] { --accent: #2f7670; --accent-weak: rgba(47, 118, 112, 0.09); --accent-line: rgba(47, 118, 112, 0.26); }
+[data-accent='indigo'] { --accent: #5b5ce6; --accent-weak: rgba(91, 92, 230, 0.08); --accent-line: rgba(91, 92, 230, 0.24); }
+[data-accent='sage'] { --accent: #3f8363; --accent-weak: rgba(63, 131, 99, 0.09); --accent-line: rgba(63, 131, 99, 0.25); }
+[data-accent='terracotta'] { --accent: #c27246; --accent-weak: rgba(194, 114, 70, 0.09); --accent-line: rgba(194, 114, 70, 0.25); }
 
-/* 学科点缀色：board（提亮，保持柔和而非霓虹） */
-[data-theme='board'][data-accent='inkTeal'] { --accent: #5fada5; --accent-weak: rgba(95, 173, 165, 0.12); --accent-line: rgba(95, 173, 165, 0.3); }
-[data-theme='board'][data-accent='indigo'] { --accent: #9a9bf7; --accent-weak: rgba(154, 155, 247, 0.12); --accent-line: rgba(154, 155, 247, 0.3); }
-[data-theme='board'][data-accent='sage'] { --accent: #74b48f; --accent-weak: rgba(116, 180, 143, 0.12); --accent-line: rgba(116, 180, 143, 0.3); }
-[data-theme='board'][data-accent='terracotta'] { --accent: #db9268; --accent-weak: rgba(219, 146, 104, 0.12); --accent-line: rgba(219, 146, 104, 0.3); }
+/* 学科点缀色：黑板（提亮，保持柔和而非霓虹） */
+[data-theme='board'] [data-accent='inkTeal'] { --accent: #5fada5; --accent-weak: rgba(95, 173, 165, 0.12); --accent-line: rgba(95, 173, 165, 0.3); }
+[data-theme='board'] [data-accent='indigo'] { --accent: #9a9bf7; --accent-weak: rgba(154, 155, 247, 0.12); --accent-line: rgba(154, 155, 247, 0.3); }
+[data-theme='board'] [data-accent='sage'] { --accent: #74b48f; --accent-weak: rgba(116, 180, 143, 0.12); --accent-line: rgba(116, 180, 143, 0.3); }
+[data-theme='board'] [data-accent='terracotta'] { --accent: #db9268; --accent-weak: rgba(219, 146, 104, 0.12); --accent-line: rgba(219, 146, 104, 0.3); }
 
 html,
 body,
@@ -327,3 +388,86 @@ svg, .lw-node, .lw-node:focus, .lw-node:focus:not(:focus-visible) {
   84% { opacity: 1; transform: translateY(0); }
   100% { opacity: 0; transform: translateY(-2px); }
 }
+
+/* ══════════════════════════════════════════════════════════════
+   外壳新增组件样式（首页 / 教具页 / 级联弹层）
+   只做「材质 + 过渡」，布局仍由 Tailwind 与内联尺寸控制。
+══════════════════════════════════════════════════════════════ */
+
+/* 悬浮胶囊三件套：光影由 token 负责，这里不再叠 border，避免双线 */
+.lw-dock-btn {
+  background: var(--surface);
+  box-shadow: var(--shadow-dock-btn);
+  border-radius: var(--radius-prompt);
+}
+.lw-dock-input {
+  background: var(--surface);
+  box-shadow: var(--shadow-dock-input);
+  border-radius: var(--radius-prompt);
+}
+
+/* 级联弹层：毛玻璃 + 四层同心阴影 */
+.lw-popover {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: var(--shadow-popover);
+  border-radius: var(--radius-popover);
+}
+
+/* 首页卡片：贴地薄影 + 悬停轻上浮，不使用重边框 */
+.lw-showcase {
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-card);
+  transition: transform 260ms var(--ease-ios), box-shadow 260ms var(--ease-ios);
+}
+.lw-showcase:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 0 1px var(--accent-line),
+    0 2px 6px -1px rgba(15, 23, 42, 0.03),
+    0 16px 34px -6px rgba(15, 23, 42, 0.09),
+    0 28px 56px -10px rgba(15, 23, 42, 0.04);
+}
+.lw-showcase:active { transform: translateY(0); }
+
+/* 侧栏导航项：选中态 = 淡底 + 墨黑字，绝不加粗描边 */
+.lw-nav {
+  display: flex;
+  height: 52px;
+  align-items: center;
+  gap: 8px;
+  padding-left: 16px;
+  border-radius: var(--radius-nav);
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  transition: background 200ms var(--ease-ios), color 200ms var(--ease-ios), transform 200ms var(--ease-ios);
+}
+.lw-nav:hover { background: var(--subtle); color: var(--ink); }
+.lw-nav:active { transform: scale(0.995); }
+.lw-nav[data-on='true'] { background: var(--subtle); color: var(--ink); }
+
+/* 发丝分隔（弹层内的竖线，比 border 更可控） */
+.lw-vline { width: 1px; background: var(--hairline); }
+
+/* 滚动条统一细样式，避免大屏出现系统粗条 */
+.lw-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--track) transparent;
+}
+.lw-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+.lw-thin::-webkit-scrollbar-thumb { background: var(--track); border-radius: 999px; }
+
+/* 生成中的秒表与中止按钮，使用 tabular-nums 防抖动 */
+.lw-timer { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+
+@keyframes lw-pop {
+  from { opacity: 0; transform: translateY(6px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.lw-pop { animation: lw-pop 200ms var(--ease-ios) both; }
+
+@keyframes lw-spin-soft { to { transform: rotate(360deg); } }
+.lw-spin { animation: lw-spin-soft 900ms linear infinite; }

@@ -51,10 +51,10 @@ const page = await openPage(cdp);
 const J = async (expr) => JSON.parse(await evaluate(page, expr));
 
 async function inject(widget) {
-  await goto(page, BASE, 1100);
-  const pos = await J(`(() => { const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='JSON'); const r=b.getBoundingClientRect(); return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2}); })()`);
-  await click(page, pos.x, pos.y);
-  await sleep(420);
+  await goto(page, `${BASE}?preset=sushi`, 1100);
+  // 新版外壳把 JSON 抽屉收进深链：?json=1（Dock 不再放调试入口）
+  await goto(page, `${BASE}?preset=sushi&json=1`, 600);
+  await sleep(320);
   await evaluate(
     page,
     `(() => { const ta=document.querySelector('textarea'); const set=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;

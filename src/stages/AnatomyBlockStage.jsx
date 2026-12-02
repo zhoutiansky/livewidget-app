@@ -1,4 +1,5 @@
 import React from 'react';
+import { RailFooter } from '../lib/railSlot.jsx';
 import SyntaxStage, { SyntaxControls, makeSyntaxState } from './SyntaxStage.jsx';
 import FlowStage, { FlowControls, makeFlowState } from './FlowStage.jsx';
 
@@ -486,6 +487,7 @@ function AnatomyBody({ model, state, setState }) {
             })}
           </div>
         </div>
+        <RailFooter />
       </aside>
     </div>
   );

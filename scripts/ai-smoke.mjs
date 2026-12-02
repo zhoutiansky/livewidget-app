@@ -88,7 +88,7 @@ const page = await openPage(cdp);
 const J = async (expr) => JSON.parse(await evaluate(page, expr));
 
 async function inject(widget) {
-  await goto(page, BASE, 1100);
+  await goto(page, `${BASE}?preset=sushi`, 1100);
   const pos = await J(`(() => { const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='JSON'); const r=b.getBoundingClientRect(); return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2}); })()`);
   await click(page, pos.x, pos.y);
   await sleep(420);

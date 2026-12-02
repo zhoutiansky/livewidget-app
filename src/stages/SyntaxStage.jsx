@@ -1,4 +1,5 @@
 import React from 'react';
+import { RailFooter } from '../lib/railSlot.jsx';
 
 /**
  * SyntaxStage — Apple Books 风格「纯净原句 + 阶梯树」（fallbackMode: syntax）
@@ -217,6 +218,7 @@ export default function SyntaxStage({ model, state, setState }) {
             ))}
           </div>
         </div>
+        <RailFooter />
       </aside>
     </div>
   );
