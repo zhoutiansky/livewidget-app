@@ -822,8 +822,10 @@ svg, .lw-node, .lw-node:focus, .lw-node:focus:not(:focus-visible) {
 [data-stage-card] span,
 [data-stage-card] button,
 [data-stage-card] aside {
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  /* 只在"单个词真的放不下"时才断，避免把 encouragement 劈成 encourage/ment */
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
 }
 [data-stage-card] aside { overflow-wrap: anywhere; }
 
@@ -841,6 +843,79 @@ svg, .lw-node, .lw-node:focus, .lw-node:focus:not(:focus-visible) {
 
 /* 声纹柱在深色底上提亮一档 */
 [data-theme='board'] [data-voice-indicator] span span { opacity: 0.85; }
+
+/* ══════════════════════════════════════════════════════════════
+   带刻度的离散轴：安全内边距 + 唯一 [0%,100%] 坐标真源
+   ── 轨道从 0 画到 100%，首尾刻度正好落在端点，没有多余线头
+   ── 原生 range 用左右各外扩 14px 的透明层承接拖拽，使它的 thumb 活动区间
+      正好映射到同一 [0%,100%]，与自绘圆心严格重合
+══════════════════════════════════════════════════════════════ */
+.lw-axis {
+  padding-inline: 28px;
+}
+.lw-axis__inner {
+  position: relative;
+  height: 78px;
+}
+.lw-axis__track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 25px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--track);
+}
+.lw-axis__fill {
+  position: absolute;
+  left: 0;
+  top: 25px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 200ms var(--ease-ios);
+}
+.lw-axis .lw-tick {
+  top: 28px;
+}
+.lw-axis__thumb {
+  position: absolute;
+  top: 28px;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.16);
+  pointer-events: none;
+  z-index: 3;
+  /* 不做 left 过渡：圆心必须 1:1 跟随指针，过渡会滞后；
+     且后台标签页会冻结 transition，造成"位置与刻度脱节"的假象 */
+}
+.lw-axis__input {
+  position: absolute;
+  top: 0;
+  left: -14px;
+  width: calc(100% + 28px);
+  height: 56px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 4;
+}
+.lw-axis__labels {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50px;
+  height: 18px;
+}
+.lw-axis__label {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
 
 /* 时间轴底栏：节点刻度点（可点击 + hover 放大，与下方地名同坐标系） */
 .lw-tick {

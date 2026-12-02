@@ -630,27 +630,45 @@ const dedupeDom = await J(`(() => {
 assert(dedupeDom.tree.length === new Set(dedupeDom.tree).size, '[对抗1] 画布节点 id 唯一（无重复卡片）', dedupeDom.tree);
 assert(dedupeDom.strip.length === new Set(dedupeDom.strip).size, '[对抗1] 原句条 id 唯一（无重复词块）', dedupeDom.strip);
 
-/* ══════════ 9. 对抗门禁：离散滑块圆心与刻度同心（首/中/尾） ══════════ */
+/* ══════════ 9. 对抗门禁：刻度轴「三点一线 + 端点闭合」全节点扫描 ══════════ */
 await goto(page, `${BASE}?preset=sushi`, 1200);
-const sliderDrift = async (idx) => {
+const axisGeometry = async (idx) => {
   await evaluate(
     page,
-    `(() => { const el = document.querySelector('.lw-slider input'); if (!el) return;
+    `(() => { const el = document.querySelector('.lw-axis__input'); if (!el) return;
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
       set.call(el, '${idx}'); el.dispatchEvent(new Event('input', { bubbles: true })); })()`,
   );
-  await sleep(240);
+  await sleep(260);
   return J(`(() => {
+    const mid = (r) => r.left + r.width / 2;
     const thumb = document.querySelector('[data-tl-thumb]');
     const tick = document.querySelector('[data-tl-tick][data-on="true"]');
-    if (!thumb || !tick) return 'null';
-    const t = thumb.getBoundingClientRect(), k = tick.getBoundingClientRect();
-    return JSON.stringify({ thumb: t.left + t.width / 2, tick: k.left + k.width / 2, drift: Math.abs((t.left + t.width / 2) - (k.left + k.width / 2)) });
+    const label = document.querySelector('[data-tl-label][data-active="true"]') || document.querySelectorAll('[data-tl-label]')[${idx}];
+    const allTicks = [...document.querySelectorAll('[data-tl-tick]')].map((e) => mid(e.getBoundingClientRect()));
+    const labels = [...document.querySelectorAll('[data-tl-label]')].map((e) => e.getBoundingClientRect());
+    const track = document.querySelector('[data-tl-track]').getBoundingClientRect();
+    const wrap = document.querySelector('.lw-axis').getBoundingClientRect();
+    if (!thumb || !tick || !label) return 'null';
+    return JSON.stringify({
+      thumbTick: +Math.abs(mid(thumb.getBoundingClientRect()) - mid(tick.getBoundingClientRect())).toFixed(2),
+      tickLabel: +Math.abs(mid(tick.getBoundingClientRect()) - mid(label.getBoundingClientRect())).toFixed(2),
+      allTickLabel: allTicks.map((t, i) => +Math.abs(t - mid(labels[i])).toFixed(2)),
+      trackLeftGap: +Math.abs(track.left - allTicks[0]).toFixed(2),
+      trackRightGap: +Math.abs(track.right - allTicks[allTicks.length - 1]).toFixed(2),
+      labelsInside: labels.every((r) => r.left >= wrap.left - 0.5 && r.right <= wrap.right + 0.5),
+    });
   })()`);
 };
-for (const [label, idx] of [['首节点', 0], ['中间节点', 3], ['尾节点', 5]]) {
-  const d = await sliderDrift(idx);
-  assert(d !== null && d.drift <= 1.5, `[对抗2] 滑块圆心与刻度同心（${label}）`, d);
+
+const nodeCount = await evaluate(page, `document.querySelectorAll('[data-tl-tick]').length`);
+for (let i = 0; i < Number(nodeCount); i += 1) {
+  const g = await axisGeometry(i);
+  assert(g !== null && g.thumbTick <= 1.5, `[对抗2] 第 ${i + 1}/${nodeCount} 个节点：滑块圆心 ↔ 激活刻度同心`, g && g.thumbTick);
+  assert(g !== null && g.tickLabel <= 1.5, `[对抗2] 第 ${i + 1}/${nodeCount} 个节点：刻度 ↔ 下方文字中心对齐`, g && g.tickLabel);
+  assert(g !== null && g.allTickLabel.every((d) => d <= 1.5), `[对抗2] 第 ${i + 1}/${nodeCount} 个节点：全刻度与全文字一一对齐`, g && g.allTickLabel);
+  assert(g !== null && g.trackLeftGap <= 2 && g.trackRightGap <= 2, `[对抗2] 第 ${i + 1}/${nodeCount} 个节点：轨道端点与首尾刻度闭合（无线头）`, g && { l: g.trackLeftGap, r: g.trackRightGap });
+  assert(g !== null && g.labelsInside, `[对抗2] 第 ${i + 1}/${nodeCount} 个节点：首尾文字不越出轴容器`, g && g.labelsInside);
 }
 
 /* ══════════ 10. 对抗门禁：跨学科零硬编码（历史时间轴不得出现「情绪」） ══════════ */
@@ -704,6 +722,29 @@ for (const eng of sixEngines) {
   assert(!res.err && res.bad.length === 0, `[对抗4] ${eng.name} 零横向文字溢出`, res.bad);
   assert(res.asideClip <= 1, `[对抗4] ${eng.name} 右侧栏无裁切`, res.asideClip);
 }
+
+/* ══════════ 12. 对抗门禁：英文长词不被拦腰折断 ══════════ */
+await goto(page, BASE, 1000);
+await J(`(async () => { const r = await fetch('/docs/generated/encouragement.json'); const w = await r.json(); window.__LW_LIBRARY__.open(w); return '1'; })()`);
+await sleep(1200);
+const wordFit = await J(`(() => {
+  const el = [...document.querySelectorAll('[data-tree-id] span')].find((s) => s.textContent.trim() === 'that early encouragement');
+  if (!el) return 'null';
+  const cs = getComputedStyle(el);
+  const c = document.createElement('canvas').getContext('2d');
+  c.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+  const wordW = c.measureText('encouragement').width;
+  return JSON.stringify({
+    innerW: +el.clientWidth.toFixed(1),
+    wordW: +wordW.toFixed(1),
+    fits: el.clientWidth >= wordW - 1,
+    wordBreak: cs.wordBreak,
+    overflowWrap: cs.overflowWrap,
+  });
+})()`);
+assert(wordFit !== null, '[对抗5] 长难句卡片可定位');
+assert(wordFit && wordFit.fits, '「encouragement」整词可容纳（卡片内宽 ≥ 单词宽度）', wordFit && { innerW: wordFit.innerW, wordW: wordFit.wordW });
+assert(wordFit && wordFit.wordBreak === 'normal', '[对抗5] 卡片未启用 break-all 类强制断词', wordFit && wordFit.wordBreak);
 
 /* ══════════ 7. 全局溢出与日志 ══════════ */
 const sc = await globalScroll();

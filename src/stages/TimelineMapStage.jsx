@@ -346,7 +346,7 @@ export function Controls({ model, state, setState }) {
   /* 原生 range 的 thumb 圆心活动区间是 [r, 100% - r]，
      刻度点 / 文字 / 填充 / 自定义圆心必须全部用同一套内缩坐标，否则必然错位。 */
   const ratio = (i) => (last === 0 ? 0 : i / last);
-  const pos = (i) => `calc(var(--thumb-r) + (100% - var(--thumb-r) * 2) * ${ratio(i)})`;
+  const pct = (i) => `${ratio(i) * 100}%`;
 
   return (
     <div className="flex h-full w-full items-center gap-10">
@@ -357,12 +357,11 @@ export function Controls({ model, state, setState }) {
         </span>
       </div>
 
-      <div className="relative min-w-0 flex-1">
-        <div className="lw-slider">
-          <div className="lw-slider__track">
-            <div className="lw-slider__fill" style={{ width: pos(active) }} />
-          </div>
-          {/* 节点刻度：与下方地名同一百分比坐标系，可点击、hover 放大 */}
+      {/* 安全内边距 28px 内的唯一坐标系：轨道 / 刻度 / 圆心 / 文字全部按 i/(n-1) 定位 */}
+      <div className="lw-axis min-w-0 flex-1">
+        <div className="lw-axis__inner">
+          <div className="lw-axis__track" data-tl-track />
+          <div className="lw-axis__fill" style={{ width: pct(active) }} />
           {nodes.map((nd, i) => (
             <button
               key={`tick-${nd.id || i}`}
@@ -372,10 +371,11 @@ export function Controls({ model, state, setState }) {
               aria-label={`跳到 ${nd.year} 年`}
               onClick={() => setState((s) => ({ ...s, active: i }))}
               className="lw-tick"
-              style={{ left: pos(i) }}
+              style={{ left: pct(i) }}
             />
           ))}
           <input
+            className="lw-axis__input"
             type="range"
             min={0}
             max={last}
@@ -385,31 +385,23 @@ export function Controls({ model, state, setState }) {
             aria-label="时间轴位置"
             onChange={(e) => setState((s) => ({ ...s, active: Number(e.target.value) }))}
           />
-          {/* 自绘圆心：与刻度 / 文字共用同一 ratio，几何上不可能错位 */}
-          <span className="lw-slider__thumb" data-tl-thumb style={{ left: pos(active) }} />
-        </div>
-        <div className="relative mt-1 h-4">
-          {nodes.map((nd, i) => {
-            // 首尾节点贴边对齐，避免文字被裁；中间节点严格居中于刻度点
-            const first = i === 0;
-            const lastOne = i === nodes.length - 1 && nodes.length > 1;
-            const align = first ? 'translateX(0)' : lastOne ? 'translateX(-100%)' : 'translateX(-50%)';
-            return (
+          <span className="lw-axis__thumb" data-tl-thumb style={{ left: pct(active) }} />
+          <div className="lw-axis__labels">
+            {nodes.map((nd, i) => (
               <span
                 key={(nd.id || i) + '-tick'}
                 data-tl-label={i}
-                className="tick-label absolute whitespace-nowrap"
+                className="tick-label lw-axis__label"
                 style={{
-                  left: pos(i),
-                  transform: align,
+                  left: pct(i),
                   color: i === active ? 'var(--accent)' : 'var(--ink-3)',
                   fontWeight: i === active ? 600 : 400,
                 }}
               >
                 {nd.place}
               </span>
-            );
-          })}
+            ))}
+          </div>
         </div>
       </div>
 

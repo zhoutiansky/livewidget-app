@@ -59,6 +59,15 @@ npm run dev          # http://127.0.0.1:5180
 | 小窗 | Web 端页内画中画（缩放克隆 Stage，`pointer-events:none`）；Electron 侧可接管 `window.__LW_PIP__ = { open, close, toggle, isOpen }` |
 | Design Tokens | `--shadow-dock-btn` / `--shadow-dock-input` / `--shadow-popover` 三组 iOS 悬浮阴影，统一 `#0F172A` 基底；画布 `#F6F7F9`、墨黑 `#111827`、发丝环 `rgba(15,23,42,0.07)`、卡片圆角 20 / 输入条 24 / 弹层 16 |
 
+## 第八棒：单一坐标真源的刻度轴 + 英文词不断行
+
+| 项 | 做法 |
+| --- | --- |
+| 刻度轴几何 | `.lw-axis` 预留 `padding-inline: 28px` 安全区；内部 `.lw-axis__inner` 是唯一 `[0%,100%]` 坐标：自绘轨道 `left:0; right:0`，刻度 / 圆心 / 文字全部 `left: i/(n-1)` + `translateX(-50%)`。原生 range 以 `left:-14px; width:calc(100% + 28px)` 的透明层承接拖拽，thumb 活动区间正好映射到同一坐标系。首尾文字不再改对齐方式（旧 `translateX(0)/-100%` 是错位的直接原因） |
+| 英文词 | 积木卡 `width: fit-content; min-width: 240(顶层)/140; max-width: 320`，文本 `overflow-wrap: break-word; word-break: normal; hyphens: none`，只在空格处换行；全局 `[data-stage-card]` 断词策略同步从 `anywhere` 收敛为 `break-word` |
+
+**门禁升级**：`[对抗2]` 从"滑块↔刻度"扩为**全节点五点断言**（滑块↔刻度、刻度↔文字、全刻度↔全文字、轨道端点↔首尾刻度、首尾文字不越界）；新增 `[对抗5]` 英文长词整词容纳。
+
 ## 第七棒：全平台不变量 + 4 项对抗门禁
 
 | 不变量 | 落地 |

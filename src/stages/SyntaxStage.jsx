@@ -88,14 +88,18 @@ export default function SyntaxStage({ model, state, setState }) {
     const { node: block, depth, kids } = item;
     const on = block.id === state.selected;
     return (
-      <div className={`flex flex-col items-center ${depth === 0 ? 'min-w-0 flex-1' : ''}`} data-tree-id={block.id}>
+      <div className="flex flex-col items-center" data-tree-id={block.id}>
         <button
           onClick={() => select(block.id)}
           aria-pressed={on}
-          className={`rounded-2xl px-6 py-4 text-left ${depth === 0 ? 'w-full' : ''}`}
+          className="rounded-2xl px-6 py-4 text-left"
           style={{
-            minWidth: 156,
-            maxWidth: 380,
+            /* 弹性自适应：顶层卡片保底 216px（> encouragement 整词宽 + 内边距），
+               子级按内容收缩；最大 320px，超出只可能在空格处换行 */
+            width: 'fit-content',
+            minWidth: depth === 0 ? 240 : 140,
+            maxWidth: 320,
+            flexShrink: 0,
             background: on ? 'var(--accent-weak)' : 'var(--surface)',
             border: `1.5px solid ${on ? 'var(--accent-line)' : 'var(--hairline)'}`,
             boxShadow: on ? '0 2px 8px var(--accent-weak), 0 10px 22px var(--accent-weak)' : 'var(--shadow-card)',
@@ -107,7 +111,7 @@ export default function SyntaxStage({ model, state, setState }) {
           </span>
           <span
             className="mt-1 block text-[21px] font-medium leading-snug"
-            style={{ color: 'var(--ink)', overflowWrap: 'anywhere', wordBreak: 'break-word', hyphens: 'auto' }}
+            style={{ color: 'var(--ink)', overflowWrap: 'break-word', wordBreak: 'normal', hyphens: 'none' }}
           >
             {block.text}
           </span>
@@ -188,7 +192,7 @@ export default function SyntaxStage({ model, state, setState }) {
 
         {/* 下半区：阶梯树（占主舞台 72% 宽，大屏教学尺度） */}
         <div className="mt-4 flex min-h-0 flex-1 justify-center overflow-auto pb-2">
-          <div className="flex w-[72%] min-w-[560px] items-start justify-center gap-10" data-ladder>
+          <div className="flex w-[92%] flex-wrap items-start justify-center gap-x-7 gap-y-6" data-ladder>
             {visible.map((item) => (
               <LadderNode key={item.node.id} item={item} />
             ))}
