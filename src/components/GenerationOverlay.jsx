@@ -1,20 +1,21 @@
 import React from 'react';
 
 /**
- * 「正在生成」浮层 · 流体光球（Iridescent Orb）
+ * 「正在生成」浮层 · 彗星流光环（Comet Arc）
  *
- * 视觉核心是一颗 108px 的 CSS 光球，材质按主题切换：
- *   浅色 = 珠光液态玻璃（珍珠白球底 + 低饱和虹彩 conic-gradient 沿内壁旋转 + 镜面高光）
- *   深色 = 深空黑曜石（#0B0F19 球底 + 洋红/紫罗兰/靛蓝柔焦色环 + 深色 inset 压出球感）
- * 球心 GENERATING 用渐变裁字做微光扫过（Shimmer）。
+ * 信息层级只保留 3 层：
+ *   ① 88px 彗星流光环（环心内嵌等宽秒表）
+ *   ② 单行阶段文案 + 4 颗进度微点 + 单行截断的意图
+ *   ③ 居中「取消生成」
  *
- * 进度模型与上一版一致：接口是一次性 POST，没有 SSE 阶段推送，
- * 因此按真实耗时渐近推进（前 3 步 0~82%，第 4 步停在 96% 等返回），返回即淡出。
+ * 环的机制：底层细轨 + conic-gradient 流光弧（径向 mask 挖出 2px 锐利环）
+ * + 同频旋转的高亮领航点 + 模糊外晕层；全部 1.6s linear infinite，纯 CSS 合成层，60fps。
+ * 接口仍是一次性 POST（无 SSE），阶段按真实耗时渐近推进。
  */
 
-const STEPS = ['解析学科模型', '构建交互参数', '校验画布与防碰撞', '渲染动态舞台'];
+const PHASES = ['解析学科模型…', '构建交互参数…', '校验画布防碰撞…', '渲染动态舞台…'];
 
-export default function GenerationOverlay({ prompt, anchorLabel, leaving = false, onCancel }) {
+export default function GenerationOverlay({ prompt, leaving = false, onCancel }) {
   const [t, setT] = React.useState(0);
   const startedAt = React.useRef(Date.now());
 
@@ -46,153 +47,65 @@ export default function GenerationOverlay({ prompt, anchorLabel, leaving = false
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'rgba(15,23,42,0.28)',
-        backdropFilter: 'blur(7px) saturate(0.92)',
-        WebkitBackdropFilter: 'blur(7px) saturate(0.92)',
+        background: 'rgba(15,23,42,0.24)',
+        backdropFilter: 'blur(7px) saturate(0.94)',
+        WebkitBackdropFilter: 'blur(7px) saturate(0.94)',
       }}
       role="dialog"
       aria-modal="true"
       aria-label="正在生成互动教具"
     >
       <div
-        className="lw-overlay-card"
+        className="lw-overlay-card lw-gen-card"
         style={{
-          width: 600,
-          padding: '40px 44px 30px',
-          borderRadius: 26,
-          background: 'var(--surface)',
-          boxShadow: 'var(--shadow-popover)',
+          width: 388,
+          padding: '36px 32px 28px',
+          borderRadius: 24,
+          background: 'var(--gen-card-bg)',
+          backdropFilter: 'blur(24px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+          boxShadow: 'var(--gen-card-shadow)',
           border: '1px solid var(--hairline)',
           textAlign: 'center',
+          overflow: 'visible',
         }}
       >
-        {/* 光球 */}
-        <div className="lw-orb" data-orb aria-hidden="true">
-          <span className="lw-orb-halo" />
-          <span className="lw-orb-cast" />
-          <span className="lw-orb-sphere">
-            <span className="lw-orb-iris" />
-            <span className="lw-orb-iris lw-orb-iris--b" />
-            <span className="lw-orb-tint" />
-            <span className="lw-orb-vignette" />
-            <span className="lw-orb-rim" />
-            <span className="lw-orb-specular" />
+        {/* ① 彗星流光环 + 环心秒表 */}
+        <div className="lw-comet" data-comet aria-hidden="true">
+          <span className="lw-comet-glow" />
+          <span className="lw-comet-track" />
+          <span className="lw-comet-arc" />
+          <span className="lw-comet-headwrap">
+            <span className="lw-comet-head" />
           </span>
-          <span className="lw-orb-text">Generating</span>
+          <span className="lw-comet-time lw-timer" data-generation-timer>
+            {mm}:{ss}
+          </span>
         </div>
 
-        <div
-          style={{
-            marginTop: 22,
-            fontSize: 11,
-            letterSpacing: '0.24em',
-            fontWeight: 600,
-            color: 'var(--ink-3)',
-            textTransform: 'uppercase',
-          }}
-        >
-          Generating live widget
+        {/* ② 阶段 + 微点 + 意图 */}
+        <div className="lw-gen-phase" data-gen-phase={idx}>
+          <span key={idx} className="lw-gen-phase-text">
+            {PHASES[idx]}
+          </span>
         </div>
 
-        <div
-          data-generation-prompt
-          style={{
-            marginTop: 12,
-            fontSize: 20,
-            lineHeight: 1.5,
-            fontWeight: 600,
-            color: 'var(--ink)',
-            display: '-webkit-box',
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: 'vertical',
-            overflow: 'hidden',
-          }}
-        >
-          {prompt || '正在理解你的教学意图'}
-        </div>
-
-        <div style={{ marginTop: 6, fontSize: 13, color: 'var(--ink-3)' }}>
-          {anchorLabel && anchorLabel !== '自动识别' ? `课标锚点 · ${anchorLabel}` : '自动识别学段与学科'}
-          {deep ? ' · 正在深度推演并校验画布布局…' : ''}
-        </div>
-
-        {/* 4 步：仅高亮当前 + 已完成勾选 */}
-        <div
-          className="flex items-center justify-center"
-          data-generation-steps
-          style={{ marginTop: 26, gap: 6, flexWrap: 'nowrap' }}
-        >
-          {STEPS.map((label, i) => {
+        <div className="lw-gen-dots" data-generation-steps aria-hidden="true">
+          {PHASES.map((_, i) => {
             const state = i < idx ? 'done' : i === idx ? 'active' : 'idle';
-            return (
-              <React.Fragment key={label}>
-                {i > 0 && <span aria-hidden="true" style={{ width: 14, height: 1, background: 'var(--hairline)', flexShrink: 0 }} />}
-                <span
-                  data-step={i}
-                  data-state={state}
-                  className={state === 'active' ? 'lw-step-active' : ''}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    height: 30,
-                    padding: '0 10px',
-                    borderRadius: 999,
-                    fontSize: 13,
-                    lineHeight: 1,
-                    whiteSpace: 'nowrap',
-                    color: state === 'active' ? 'var(--accent)' : state === 'done' ? 'var(--ink-2)' : 'var(--ink-3)',
-                    background: state === 'active' ? 'var(--accent-weak)' : 'transparent',
-                    fontWeight: state === 'active' ? 600 : 500,
-                    transition: 'color 240ms var(--ease-ios), background 240ms var(--ease-ios)',
-                  }}
-                >
-                  {state === 'done' ? (
-                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true" style={{ flexShrink: 0 }}>
-                      <path d="M3.4 8.6L6.4 11.5L12.7 4.9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  ) : (
-                    <span
-                      style={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: 999,
-                        flexShrink: 0,
-                        background: state === 'active' ? 'var(--accent)' : 'var(--track)',
-                        boxShadow: state === 'active' ? '0 0 0 3px var(--accent-weak)' : 'none',
-                      }}
-                    />
-                  )}
-                  {label}
-                </span>
-              </React.Fragment>
-            );
+            return <span key={i} data-step={i} data-state={state} className={state === 'active' ? 'lw-dot-active' : ''} />;
           })}
         </div>
 
-        <div className="flex items-center justify-between" style={{ marginTop: 26, paddingTop: 18, borderTop: '1px solid var(--hairline)' }}>
-          <span className="lw-timer" style={{ fontSize: 14, color: 'var(--ink-2)' }} data-generation-timer>
-            {mm}:{ss} · 已完成 {Math.round(progress)}%
-          </span>
-          <button
-            type="button"
-            onClick={onCancel}
-            data-cancel-generation
-            className="lw-press"
-            style={{
-              height: 40,
-              padding: '0 20px',
-              borderRadius: 999,
-              fontSize: 14,
-              fontWeight: 500,
-              color: 'var(--ink-2)',
-              background: 'var(--surface-2)',
-              border: '1px solid var(--hairline)',
-            }}
-          >
-            取消生成
-          </button>
+        <div className="lw-gen-prompt" title={prompt}>
+          {prompt || '描述一个教学想法'}
         </div>
+        {deep ? <div className="lw-gen-hint">正在深度推演并校验画布布局…</div> : null}
+
+        {/* ③ 出口 */}
+        <button type="button" onClick={onCancel} data-cancel-generation className="lw-press lw-gen-cancel">
+          取消生成
+        </button>
       </div>
     </div>
   );

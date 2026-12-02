@@ -18,7 +18,8 @@
     "qa:question": "node scripts/p1-question-shot.mjs",
     "covers:capture": "node scripts/make-covers.mjs",
     "qa:round4": "node scripts/p4-shots.mjs",
-    "qa:round5": "node scripts/p5-shots.mjs"
+    "qa:round5": "node scripts/p5-shots.mjs",
+    "qa:round6": "node scripts/p6-shots.mjs"
   },
   "dependencies": {
     "react": "18.3.1",

@@ -123,10 +123,13 @@ export default function LibraryView({ items, onOpen, onRename, onDelete, onGoHom
         </div>
       )}
 
+      {/* 滚动容器外扩 20px：卡片视觉位置仍是 x=112 / y=220，
+          但容器多了 20px 内边距，贴边卡片的漫射投影不会被 overflow 隐式裁掉 */}
       {list.length > 0 && (
         <div
           className="lw-thin absolute overflow-y-auto"
-          style={{ left: 112, top: 220, width: 1470, height: 800, paddingRight: 12, paddingBottom: 40 }}
+          style={{ left: 92, top: 200, width: 1494, height: 840, padding: 20, paddingRight: 34 }}
+          data-library-scroll
         >
           <div className="grid" style={{ gridTemplateColumns: 'repeat(4, 342px)', gap: 24 }}>
             {list.map((it) => (

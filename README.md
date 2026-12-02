@@ -59,6 +59,14 @@ npm run dev          # http://127.0.0.1:5180
 | 小窗 | Web 端页内画中画（缩放克隆 Stage，`pointer-events:none`）；Electron 侧可接管 `window.__LW_PIP__ = { open, close, toggle, isOpen }` |
 | Design Tokens | `--shadow-dock-btn` / `--shadow-dock-input` / `--shadow-popover` 三组 iOS 悬浮阴影，统一 `#0F172A` 基底；画布 `#F6F7F9`、墨黑 `#111827`、发丝环 `rgba(15,23,42,0.07)`、卡片圆角 20 / 输入条 24 / 弹层 16 |
 
+## 第五棒：彗星流光环 / 信息减法 / 投影安全区
+
+| 能力 | 实现 |
+| --- | --- |
+| 彗星流光环 | 88px；底层 1.5px 细轨 + conic-gradient 流光弧（径向 mask 软过渡挖 2px 锐利环，消除锯齿）+ 同频 4px 领航亮头 + 模糊外晕层；全部 1.6s linear infinite。浅色：靛蓝紫 `#4F46E5→#818CF8`，外晕 blur 6/opacity .22；深色：`#E0E7FF/#6366F1/#38BDF8→#4F46E5`，外晕 blur 10/opacity .55 |
+| 弹窗减法 | 信息层级 7 → 3：环心等宽秒表 / 单行阶段 + 4 颗微点 + 单行截断意图 / 单独一枚「取消生成」。卡片 388px、`bg-white/92 + blur(24px)`、单层轻影 |
+| 投影安全区 | `LibraryView` / `PlazaView` 的滚动容器外扩 20px（`left-20 / padding 20`），卡片视觉位置不变但贴边卡片的漫射与悬停投影不再被 `overflow-y:auto` 隐式裁切；首页无滚动容器天然安全 |
+
 ## 第四棒：流体光球 / 原位变形 / 全局动效
 
 | 能力 | 实现 |

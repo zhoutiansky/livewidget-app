@@ -51,9 +51,11 @@ export default function PlazaView({ onOpen, theme = 'paper' }) {
         })}
       </div>
 
+      {/* 与教具库一致：容器外扩 20px 承托外扩散的投影 */}
       <div
         className="lw-thin absolute overflow-y-auto"
-        style={{ left: 112, top: 272, width: 1470, height: 748, paddingRight: 12, paddingBottom: 40 }}
+        style={{ left: 92, top: 252, width: 1494, height: 788, padding: 20, paddingRight: 34 }}
+        data-plaza-scroll
       >
         <div className="grid" style={{ gridTemplateColumns: 'repeat(4, 342px)', gap: 24 }} data-plaza-grid>
           {items.map((p) => (
