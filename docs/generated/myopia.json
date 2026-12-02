@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0",
+  "template": "InteractiveCanvasStage",
+  "meta": {
+    "title": "近视的成因与矫正",
+    "subject": "物理",
+    "accent": "indigo",
+    "grade": "初中"
+  },
+  "pedagogy": {
+    "keyPoint": "近视是眼轴过长，平行光会聚在视网膜前，需用凹透镜先发散来矫正。",
+    "misconceptions": [
+      "以为近视是眼睛会聚光的能力太弱",
+      "以为戴凹透镜是把物体放大了才看清",
+      "以为像模糊与成像位置无关"
+    ],
+    "variables": [
+      "眼球前后径",
+      "镜片度数"
+    ]
+  },
+  "caption": {
+    "text": "眼轴越长，会聚点越靠前；加上凹透镜把光线先发散，会聚点正好落回视网膜。",
+    "tone": "insight"
+  },
+  "data": {
+    "kind": "programmable",
+    "formula": "凹透镜发散，焦点后移",
+    "formulaNote": "近视矫正原理",
+    "controls": [
+      {
+        "id": "L",
+        "key": "L",
+        "type": "slider",
+        "label": "眼球前后径",
+        "min": 22,
+        "max": 27,
+        "step": 0.2,
+        "default": 25,
+        "unit": "mm"
+      },
+      {
+        "id": "P",
+        "key": "P",
+        "type": "slider",
+        "label": "镜片度数",
+        "min": 0,
+        "max": 600,
+        "step": 25,
+        "default": 0,
+        "unit": "度"
+      }
+    ],
+    "telemetryScript": "const L=params.L,P=params.P;const f=1000/(1000/23-P/100);const d=f-L;return {values:[{label:'眼球前后径',value:L.toFixed(1),unit:'mm'},{label:'会聚点位置',value:f.toFixed(1),unit:'mm'},{label:'偏离视网膜',value:(f-L).toFixed(2),unit:'mm'}],formula:'1/f = 1/f₀ − D',note:Math.abs(d)<0.4?'会聚点正好落在视网膜上，看得清':(d<0?'会聚点在视网膜前，看远处模糊':'会聚点落在视网膜后，同样模糊'),warn:Math.abs(d)>0.4};",
+    "drawScript": "const {width:w,height:h,params:p,theme:T,draw:D}=api;const L=p.L,P=p.P;const f=1000/(1000/23-P/100);const k=Math.min(w*0.30/14,h*0.28/13);const cx=w*0.62,cy=h*0.50,r=L/2*k,lensX=cx-r,retinaX=cx+r,fx=lensX+f*k,h0=r*0.42;const xc=P>1?lensX-Math.min(w*0.18,140):lensX;const sx=Math.max(8,xc-Math.min(w*0.22,180));D.dashedLine(lensX,cy,retinaX,cy,{stroke:T.muted,opacity:0.25});D.circle(cx,cy,r,{stroke:T.ink,width:2.2});D.arc(cx,cy,r,-0.95,0.95,{stroke:T.accent,width:4});D.lens(lensX+r*0.12,cy,r*0.95,{type:'convex',bulge:0.18,width:2});const yA=-h0,yB=h0;const eX=Math.min(fx,retinaX);const eYA=cy+yA*(1-(eX-xc)/(fx-xc));const eYB=cy+yB*(1-(eX-xc)/(fx-xc));const rYA=cy+yA*(1-(retinaX-xc)/(fx-xc));const rYB=cy+yB*(1-(retinaX-xc)/(fx-xc));D.ray(sx,cy+yA,xc,cy+yA,{color:T.muted,width:1.8});D.ray(sx,cy+yB,xc,cy+yB,{color:T.muted,width:1.8});D.ray(xc,cy+yA,eX,eYA,{color:T.accent,width:2.2});D.ray(xc,cy+yB,eX,eYB,{color:T.accent,width:2.2});D.dashedLine(fx,cy,retinaX,rYA,{stroke:T.danger,width:1.4,dashed:[5,5]});D.dashedLine(fx,cy,retinaX,rYB,{stroke:T.danger,width:1.4,dashed:[5,5]});D.point(fx,cy,{r:5,stroke:Math.abs(fx-retinaX)<4?T.accent:T.danger});if(P>1){D.lens(xc,cy,r*1.02,{type:'concave',bulge:0.14,width:2});D.label('凹透镜 '+P.toFixed(0)+' 度',xc,cy-r*0.80,{size:13,align:'center',color:T.ink});}D.label('晶状体',lensX+r*0.16,cy-r*0.62,{size:12,align:'center',color:T.muted});D.label('视网膜',retinaX+10,cy,{size:13,align:'left',color:T.accent});D.label('会聚点',fx,cy-r*0.28,{size:12,align:'center',color:T.danger});D.pill('眼轴 '+L.toFixed(1)+' mm',cx,cy+r+28,{size:14});"
+  }
+}

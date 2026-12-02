@@ -520,134 +520,64 @@ svg, .lw-node, .lw-node:focus, .lw-node:focus:not(:focus-visible) {
 [data-theme='board'] [data-voice-indicator] { color: var(--accent); }
 
 /* ══════════════════════════════════════════════════════════════
-   彗星流光环（Comet Arc）· 双主题品牌光效
-   外层容器强制 overflow: visible，光晕末梢绝不会被卡片裁掉
+   生成弹窗 · 单层 SVG 渐变弧环（无 blur 外晕，锐利通透）
 ══════════════════════════════════════════════════════════════ */
 [data-theme='paper'] {
   --comet-track: rgba(15, 23, 42, 0.06);
-  --comet-arc: conic-gradient(
-    from 0deg,
-    transparent 0deg,
-    rgba(129, 140, 248, 0) 18deg,
-    rgba(129, 140, 248, 0.28) 130deg,
-    #818cf8 250deg,
-    #4f46e5 342deg,
-    #4f46e5 352deg,
-    transparent 358deg
-  );
-  --comet-glow: conic-gradient(
-    from 0deg,
-    transparent 0deg,
-    rgba(129, 140, 248, 0.45) 180deg,
-    #4f46e5 344deg,
-    transparent 358deg
-  );
-  --comet-head: #4f46e5;
-  --comet-halo: rgba(79, 70, 229, 0.55);
-  --comet-halo-soft: rgba(79, 70, 229, 0.12);
-  --comet-dot: #4f46e5;
+  --arc-head: #4f46e5;
+  --arc-mid: #818cf8;
+  --arc-tail: #a5b4fc;
   --gen-card-bg: rgba(255, 255, 255, 0.92);
-  --gen-card-shadow: 0 0 0 1px rgba(15, 23, 42, 0.03), 0 18px 44px -16px rgba(15, 23, 42, 0.22);
+  --gen-card-shadow: 0 0 0 1px rgba(15, 23, 42, 0.03), 0 16px 40px -18px rgba(15, 23, 42, 0.18);
 }
 
 [data-theme='board'] {
   --comet-track: rgba(255, 255, 255, 0.08);
-  --comet-arc: conic-gradient(
-    from 0deg,
-    transparent 0deg,
-    rgba(224, 231, 255, 0) 12deg,
-    rgba(56, 189, 248, 0.5) 140deg,
-    #6366f1 244deg,
-    #e0e7ff 342deg,
-    #e0e7ff 352deg,
-    transparent 358deg
-  );
-  --comet-glow: conic-gradient(
-    from 0deg,
-    transparent 0deg,
-    rgba(99, 102, 241, 0.65) 150deg,
-    #38bdf8 250deg,
-    #e0e7ff 344deg,
-    transparent 358deg
-  );
-  --comet-head: #e0e7ff;
-  --comet-halo: rgba(224, 231, 255, 0.7);
-  --comet-halo-soft: rgba(224, 231, 255, 0.16);
-  --comet-dot: #a5b4fc;
+  --arc-head: #e0e7ff;
+  --arc-mid: #818cf8;
+  --arc-tail: #38bdf8;
   --gen-card-bg: rgba(30, 34, 41, 0.86);
   --gen-card-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 20px 48px -18px rgba(0, 0, 0, 0.6);
 }
 
-.lw-comet {
+.lw-arc {
   position: relative;
   width: 88px;
   height: 88px;
   margin: 0 auto;
   overflow: visible;
 }
-
-/* 底层细轨：1.5px 完整圆环 */
-.lw-comet-track {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  border: 1.5px solid var(--comet-track);
-}
-
-/* 环境微光：同频旋转的柔焦外晕 */
-.lw-comet-glow {
-  position: absolute;
-  inset: -6px;
-  border-radius: 50%;
-  background: var(--comet-glow);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 5px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 5px));
-  filter: blur(6px);
-  opacity: 0.22;
-  animation: lw-comet-spin 1.6s linear infinite;
+.lw-arc-rotor {
+  transform-origin: 44px 44px;
+  animation: lw-arc-spin 1.6s linear infinite;
   will-change: transform;
 }
-[data-theme='board'] .lw-comet-glow {
-  filter: blur(10px);
-  opacity: 0.55;
+.lw-arc-path {
+  stroke-dasharray: 176 400;
+  animation: lw-arc-breathe 2.1s ease-in-out infinite;
 }
 
-/* 核心流光弧：径向 mask 挖出 2px 锐利环 */
-.lw-comet-arc {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: var(--comet-arc);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.4px), #000 calc(100% - 1.4px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 3.4px), #000 calc(100% - 1.4px));
-  animation: lw-comet-spin 1.6s linear infinite;
-  will-change: transform;
+@keyframes lw-arc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes lw-arc-breathe {
+  0%,
+  100% {
+    stroke-dasharray: 176 400;
+  }
+  50% {
+    stroke-dasharray: 146 400;
+  }
 }
 
-/* 领航亮头：4px 光点与弧光同频 */
-.lw-comet-headwrap {
-  position: absolute;
-  inset: 0;
-  animation: lw-comet-spin 1.6s linear infinite;
-  will-change: transform;
-}
-.lw-comet-head {
-  position: absolute;
-  top: 1px;
-  left: 50%;
-  width: 4px;
-  height: 4px;
-  margin: -2px 0 0 -2px;
-  border-radius: 50%;
-  background: var(--comet-head);
-  box-shadow: 0 0 0 2px var(--comet-halo-soft), 0 0 10px 2px var(--comet-halo);
-}
-[data-theme='board'] .lw-comet-head {
-  box-shadow: 0 0 0 2px rgba(224, 231, 255, 0.14), 0 0 14px 3px rgba(224, 231, 255, 0.75);
+/* 深色：光晕直接长在弧线本体上，不做第二层错位叠影 */
+[data-theme='board'] .lw-arc-path {
+  filter: drop-shadow(0 0 3px rgba(99, 102, 241, 0.85)) drop-shadow(0 0 9px rgba(56, 189, 248, 0.45));
 }
 
-/* 环心秒表 */
-.lw-comet-time {
+.lw-arc-time {
   position: absolute;
   inset: 0;
   display: flex;
@@ -658,12 +588,6 @@ svg, .lw-node, .lw-node:focus, .lw-node:focus:not(:focus-visible) {
   letter-spacing: 0.04em;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
-}
-
-@keyframes lw-comet-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 /* ── 弹窗内容：3 层信息 ── */
@@ -709,22 +633,23 @@ svg, .lw-node, .lw-node:focus, .lw-node:focus:not(:focus-visible) {
   transition: background 200ms var(--ease-ios), transform 200ms var(--ease-ios);
 }
 .lw-gen-dots > span[data-state='done'] {
-  background: var(--comet-dot);
+  background: var(--arc-mid);
   opacity: 0.7;
 }
 .lw-gen-dots > span[data-state='active'] {
-  background: var(--comet-dot);
+  background: var(--arc-head);
   transform: scale(1.3);
 }
 .lw-dot-active {
   animation: lw-dot-breathe 1.6s ease-in-out infinite;
 }
 @keyframes lw-dot-breathe {
-  0%, 100% {
-    box-shadow: 0 0 0 0 var(--comet-halo-soft);
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.16);
   }
   50% {
-    box-shadow: 0 0 0 3px var(--comet-halo-soft);
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.16);
   }
 }
 
@@ -756,6 +681,68 @@ svg, .lw-node, .lw-node:focus, .lw-node:focus:not(:focus-visible) {
   color: var(--ink-2);
   background: var(--surface-2);
   border: 1px solid var(--hairline);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   折叠进出场（临界状态 / 动态反馈卡）
+══════════════════════════════════════════════════════════════ */
+.lw-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    grid-template-rows 240ms var(--ease-ios),
+    opacity 240ms var(--ease-ios),
+    transform 240ms var(--ease-ios);
+}
+.lw-collapse[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+}
+.lw-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   全局细滚动条（iPadOS 风格，淘汰 Windows 灰色粗条与上下箭头）
+══════════════════════════════════════════════════════════════ */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(15, 23, 42, 0.16) transparent;
+}
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.13);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.26);
+}
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+[data-theme='board'] * {
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+[data-theme='board'] *::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+}
+[data-theme='board'] *::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -824,3 +811,29 @@ svg, .lw-node, .lw-node:focus, .lw-node:focus:not(:focus-visible) {
 
 /* 声纹柱在深色底上提亮一档 */
 [data-theme='board'] [data-voice-indicator] span span { opacity: 0.85; }
+
+/* 时间轴底栏：节点刻度点（可点击 + hover 放大，与下方地名同坐标系） */
+.lw-tick {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
+  z-index: 3;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-ios), background 160ms var(--ease-ios), box-shadow 160ms var(--ease-ios);
+}
+.lw-tick:hover {
+  transform: scale(1.35);
+  background: var(--accent-weak);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+}
+.lw-tick[data-on='true'] {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-weak);
+}

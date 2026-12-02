@@ -59,7 +59,8 @@ function smoothPath(points, tension = 1) {
 
 export function Stage({ model, state, setState }) {
   const nodes = model.data.nodes || [];
-  const curves = model.data.curveLabel || '情绪曲线';
+  // 指标名必须跟着教具走：历史课的「半殖民地程度」不能被写死成「情绪」
+  const curves = model.data.curveLabel || '趋势';
   const last = Math.max(nodes.length - 1, 0);
   const cur = clamp(state.active ?? 0, 0, last);
   const node = nodes[cur];
@@ -186,7 +187,7 @@ export function Stage({ model, state, setState }) {
         </div>
 
         {/* ── 右：文本信息栏（内部滚动，绝不撑破画布） */}
-        <aside className="flex w-[404px] shrink-0 flex-col overflow-y-auto px-9 py-8" style={{ borderLeft: '1px solid var(--hairline)' }}>
+        <aside className="flex w-[404px] shrink-0 flex-col overflow-y-auto px-8 py-6" style={{ borderLeft: '1px solid var(--hairline)' }}>
           <div className="flex items-baseline justify-between">
             <span className="label-xs">节点 {String(cur + 1).padStart(2, '0')}</span>
             <span className="num text-[14px]" style={{ color: 'var(--ink-3)' }}>
@@ -194,14 +195,14 @@ export function Stage({ model, state, setState }) {
             </span>
           </div>
 
-          <p key={`${node.id}-poem`} className="rise mt-6 text-[30px] font-medium leading-[1.45]" style={{ color: 'var(--ink)', wordBreak: 'break-word' }}>
+          <p key={`${node.id}-poem`} className="rise mt-5 text-[28px] font-medium leading-[1.42]" style={{ color: 'var(--ink)', wordBreak: 'break-word' }}>
             {node.poem.text}
           </p>
           <p className="mt-3 text-[14px]" style={{ color: 'var(--accent)' }}>
             {node.poem.source}
           </p>
 
-          <div className="my-7 h-px w-full shrink-0" style={{ background: 'var(--hairline)' }} />
+          <div className="my-5 h-px w-full shrink-0" style={{ background: 'var(--hairline)' }} />
 
           <div className="text-[19px] font-medium" style={{ color: 'var(--ink)' }}>
             {node.title}
@@ -210,7 +211,7 @@ export function Stage({ model, state, setState }) {
             {node.place} · {node.year} 年
           </p>
 
-          <div className="mt-auto pt-8">
+          <div className="mt-auto pt-5">
             <div className="mb-2 flex items-baseline justify-between">
               <span className="label-xs">{curves}</span>
               <span className="num text-[15px] font-semibold" style={{ color: 'var(--accent)' }}>
@@ -221,8 +222,8 @@ export function Stage({ model, state, setState }) {
               <div className="h-full rounded-full" style={{ width: `${clamp(node.emotion, 0, 100)}%`, background: 'var(--accent)', transition: 'width 280ms ease' }} />
             </div>
 
-            <div className="mt-8 h-px w-full" style={{ background: 'var(--hairline)' }} />
-            <div className="mt-5">
+            <div className="mt-6 h-px w-full" style={{ background: 'var(--hairline)' }} />
+            <div className="mt-4">
               <span className="label-xs">教学要点</span>
               <p className="clamp-2 mt-2 text-[14px] leading-[1.7]" style={{ color: 'var(--ink-2)' }}>
                 {model.pedagogy.keyPoint}
@@ -236,7 +237,7 @@ export function Stage({ model, state, setState }) {
       {/* ── 下：情绪曲线 × 时间轴（零测量，纯百分比） ── */}
       <div data-curve className="relative shrink-0 px-10 pb-3 pt-3" style={{ borderTop: '1px solid var(--hairline)' }}>
         <div className="mb-2 flex items-center justify-between">
-          <span className="label-xs">情绪曲线 × 时间轴</span>
+          <span className="label-xs">{curves} × 时间轴</span>
           <span className="text-[14px]" style={{ color: 'var(--ink-3)' }}>
             {scrollMode ? '节点较多 · 可左右滑动，点击自动居中' : '点击节点或拖动下方时间轴'}
           </span>
@@ -341,6 +342,8 @@ export function Controls({ model, state, setState }) {
   const last = Math.max(nodes.length - 1, 0);
   const active = clamp(state.active ?? 0, 0, last);
   const pct = last === 0 ? 0 : (active / last) * 100;
+  const metric = model.data.curveLabel || '指数';
+  const at = (i) => (last === 0 ? 50 : (i / last) * 100);
 
   return (
     <div className="flex h-full w-full items-center gap-10">
@@ -356,6 +359,19 @@ export function Controls({ model, state, setState }) {
           <div className="lw-slider__track">
             <div className="lw-slider__fill" style={{ width: `${pct}%` }} />
           </div>
+          {/* 节点刻度：与下方地名同一百分比坐标系，可点击、hover 放大 */}
+          {nodes.map((nd, i) => (
+            <button
+              key={`tick-${nd.id || i}`}
+              type="button"
+              data-tl-tick={i}
+              data-on={i === active ? 'true' : 'false'}
+              aria-label={`跳到 ${nd.year} 年`}
+              onClick={() => setState((s) => ({ ...s, active: i }))}
+              className="lw-tick"
+              style={{ left: `${at(i)}%` }}
+            />
+          ))}
           <input
             type="range"
             min={0}
@@ -368,25 +384,33 @@ export function Controls({ model, state, setState }) {
           />
         </div>
         <div className="relative mt-1 h-4">
-          {nodes.map((nd, i) => (
-            <span
-              key={(nd.id || i) + '-tick'}
-              className="tick-label absolute -translate-x-1/2 whitespace-nowrap"
-              style={{
-                left: `${last === 0 ? 50 : (i / last) * 100}%`,
-                color: i === active ? 'var(--accent)' : 'var(--ink-3)',
-                fontWeight: i === active ? 600 : 400,
-              }}
-            >
-              {nd.place}
-            </span>
-          ))}
+          {nodes.map((nd, i) => {
+            // 首尾节点贴边对齐，避免文字被裁；中间节点严格居中于刻度点
+            const first = i === 0;
+            const lastOne = i === nodes.length - 1 && nodes.length > 1;
+            const align = first ? 'translateX(0)' : lastOne ? 'translateX(-100%)' : 'translateX(-50%)';
+            return (
+              <span
+                key={(nd.id || i) + '-tick'}
+                data-tl-label={i}
+                className="tick-label absolute whitespace-nowrap"
+                style={{
+                  left: `${at(i)}%`,
+                  transform: align,
+                  color: i === active ? 'var(--accent)' : 'var(--ink-3)',
+                  fontWeight: i === active ? 600 : 400,
+                }}
+              >
+                {nd.place}
+              </span>
+            );
+          })}
         </div>
       </div>
 
       <div className="flex shrink-0 items-center gap-2 rounded-full px-5 py-2.5" style={{ background: 'var(--accent-weak)' }}>
         <span className="label-xs" style={{ color: 'var(--accent)' }}>
-          情绪
+          {metric}
         </span>
         <span className="num text-[22px] font-semibold" style={{ color: 'var(--accent)' }}>
           {nodes[active] ? nodes[active].emotion : '—'}

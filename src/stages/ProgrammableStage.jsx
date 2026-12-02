@@ -297,7 +297,8 @@ function makeDraw(ctx, api) {
 
     /** 文字：内建防重叠 + 可读性矫正 */
     label(text, x, y, opts = {}) {
-      const size = Math.max(13, num(opts.size, 15)); // 大屏：标签不低于 13px，轴刻度同理
+      // 大屏后排视距：结构标注 / 坐标点名称不低于 14px
+      const size = Math.max(14, num(opts.size, 15));
       const weight = num(opts.weight, 500);
       const content = String(text == null ? '' : text);
       const w = measureText(content, size, weight);
@@ -329,7 +330,8 @@ function makeDraw(ctx, api) {
 
     /** 白色半透明胶囊（高对比锁定）：仅允许可选文字色，背景固定 */
     pill(text, x, y, opts = {}) {
-      const size = Math.max(11, num(opts.size, 14));
+      // 数值胶囊属于"关键读数"，下限抬到 14、默认 15
+      const size = Math.max(14, num(opts.size, 15));
       const weight = num(opts.weight, 600);
       const content = String(text == null ? '' : text);
       const tw = measureText(content, size, weight);
@@ -723,6 +725,8 @@ export default function ProgrammableStage({ model, state }) {
         </div>
 
         <div className="mt-auto">
+          <div className="lw-collapse" data-open={telemetry.warn ? 'true' : 'false'}>
+            <div className="lw-collapse-inner">
           {telemetry.warn && (
             <div className="rounded-2xl px-5 py-4" style={{ background: 'var(--warn-weak)', border: '1px solid var(--warn-line)' }}>
               <div className="label-xs" style={{ color: 'var(--warn)' }}>
@@ -733,6 +737,8 @@ export default function ProgrammableStage({ model, state }) {
               </p>
             </div>
           )}
+            </div>
+          </div>
         </div>
         <RailFooter />
       </div>

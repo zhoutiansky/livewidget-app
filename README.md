@@ -59,6 +59,19 @@ npm run dev          # http://127.0.0.1:5180
 | 小窗 | Web 端页内画中画（缩放克隆 Stage，`pointer-events:none`）；Electron 侧可接管 `window.__LW_PIP__ = { open, close, toggle, isOpen }` |
 | Design Tokens | `--shadow-dock-btn` / `--shadow-dock-input` / `--shadow-popover` 三组 iOS 悬浮阴影，统一 `#0F172A` 基底；画布 `#F6F7F9`、墨黑 `#111827`、发丝环 `rgba(15,23,42,0.07)`、卡片圆角 20 / 输入条 24 / 弹层 16 |
 
+## 第六棒：SVG 弧环 / 时间轴动态指标 / 字号底线
+
+| 问题 | 修复 |
+| --- | --- |
+| 生成弹窗"假投影" | 去掉 blur 外晕层，改为单层 SVG 渐变弧（2.5px 圆头、userSpaceOnUse 沿弧头→弧尾的弦对齐），旋转 1.6s + stroke-dasharray 呼吸；深色只在路径本体加 drop-shadow |
+| 时空图谱指标硬编码 | 曲线标题与右下角胶囊改读 data.curveLabel（缺省「趋势 / 指数」），历史课正确显示「半殖民地程度」 |
+| 时间轴刻度与文字错位 | 轨道上渲染可点击节点刻度（hover 放大），地名用同一百分比坐标 + 首尾边缘对齐（translateX(0) / -100%） |
+| 右栏截断 / 粗滚动条 | 右栏 px-8 py-6、诗句 28px、分隔间距收紧；全局细滚动条（6px、透明轨道、无上下箭头） |
+| 长单词刺出积木卡 | 卡片 maxWidth 380 + 文本 overflow-wrap: anywhere / hyphens: auto |
+| 底栏成分胶囊无定位感 | 点击后 scrollIntoView({ behavior:'smooth', block:'center' }) 把对应卡片滚到画布中央 |
+| 画布字号偏小 | draw.label 下限 14px、draw.pill 默认 15/下限 14、InteractiveCanvas label() 夹紧 ≥14px；规范同步写死这条底线 |
+| 临界提示卡突兀 | .lw-collapse 用 grid-template-rows: 0fr→1fr + opacity + translateY(6→0)，240ms 苹果缓动 |
+
 ## 第五棒：彗星流光环 / 信息减法 / 投影安全区
 
 | 能力 | 实现 |

@@ -1,0 +1,90 @@
+{
+  "schemaVersion": "1.0",
+  "template": "AnatomyBlockStage",
+  "meta": {
+    "title": "强调句长难句拆解",
+    "subject": "英语",
+    "accent": "inkTeal",
+    "grade": "高中"
+  },
+  "pedagogy": {
+    "keyPoint": "强调句用 It was … that 突出主语，去掉框架后主干不变。",
+    "misconceptions": [
+      "把 It was 的 it 当成有实义的主语",
+      "把 that 误认作定语从句的关系代词",
+      "忽略 believe 后省略的 that"
+    ],
+    "variables": [
+      "强调框架",
+      "主干成分",
+      "宾语从句层级"
+    ]
+  },
+  "caption": {
+    "text": "去掉 It was … that，主干仍是“鼓励让我相信自己能懂物理”。",
+    "tone": "insight"
+  },
+  "data": {
+    "kind": "syntax",
+    "sentence": "It was that early encouragement that made me believe I could understand physics",
+    "mode": "sentence",
+    "blocks": [
+      {
+        "id": "b1",
+        "text": "It was",
+        "role": "强调结构",
+        "main": false,
+        "note": "强调句框架，删去后句子仍成立"
+      },
+      {
+        "id": "b2",
+        "text": "that early encouragement",
+        "role": "被强调主语",
+        "main": true,
+        "note": "真正的主语，被 It was … that 强调"
+      },
+      {
+        "id": "b3",
+        "text": "that",
+        "role": "强调结构",
+        "main": false,
+        "note": "与 It was 配对，不作句子成分"
+      },
+      {
+        "id": "b4",
+        "text": "made me believe",
+        "role": "谓语宾补",
+        "main": true,
+        "note": "make sb do：made 为谓语，believe 为宾补"
+      },
+      {
+        "id": "b5",
+        "text": "I could understand physics",
+        "role": "宾语从句",
+        "main": true,
+        "linkTo": "b4",
+        "linkLabel": "宾语",
+        "note": "believe 的宾语从句，连接词 that 被省略"
+      }
+    ],
+    "roles": [
+      {
+        "id": "frame",
+        "label": "强调结构"
+      },
+      {
+        "id": "focus",
+        "label": "被强调主语"
+      },
+      {
+        "id": "pred",
+        "label": "谓语宾补"
+      },
+      {
+        "id": "obj",
+        "label": "宾语从句"
+      }
+    ]
+  },
+  "questionMeta": null
+}

@@ -85,6 +85,7 @@ export default function SyntaxStage({ model, state, setState }) {
           className={`rounded-2xl px-6 py-4 text-left ${depth === 0 ? 'w-full' : ''}`}
           style={{
             minWidth: 156,
+            maxWidth: 380,
             background: on ? 'var(--accent-weak)' : 'var(--surface)',
             border: `1.5px solid ${on ? 'var(--accent-line)' : 'var(--hairline)'}`,
             boxShadow: on ? '0 2px 8px var(--accent-weak), 0 10px 22px var(--accent-weak)' : 'var(--shadow-card)',
@@ -94,7 +95,10 @@ export default function SyntaxStage({ model, state, setState }) {
           <span className="block text-[13px] font-medium tracking-wide" style={{ color: on ? 'var(--accent)' : 'var(--ink-3)' }}>
             {block.role}
           </span>
-          <span className="mt-1 block text-[21px] font-medium leading-snug" style={{ color: 'var(--ink)' }}>
+          <span
+            className="mt-1 block text-[21px] font-medium leading-snug"
+            style={{ color: 'var(--ink)', overflowWrap: 'anywhere', wordBreak: 'break-word', hyphens: 'auto' }}
+          >
             {block.text}
           </span>
         </button>
@@ -250,7 +254,17 @@ export function SyntaxControls({ model, state, setState }) {
           return (
             <button
               key={r}
-              onClick={() => first && setState((s) => ({ ...s, selected: first.id }))}
+              onClick={() => {
+                if (!first) return;
+                setState((s) => ({ ...s, selected: first.id }));
+                // 等选中态渲染完再把对应卡片滚到画布中央
+                requestAnimationFrame(() => {
+                  requestAnimationFrame(() => {
+                    const el = document.querySelector(`[data-tree-id="${first.id}"]`);
+                    el?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+                  });
+                });
+              }}
               aria-pressed={!!on}
               className="shrink-0 rounded-full px-4 text-[14px]"
               style={{

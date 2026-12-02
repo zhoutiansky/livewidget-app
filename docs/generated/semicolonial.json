@@ -1,0 +1,96 @@
+{
+  "schemaVersion": "1.0",
+  "template": "TimelineMapStage",
+  "meta": {
+    "title": "半殖民地半封建化历程",
+    "subject": "历史",
+    "accent": "terracotta",
+    "grade": "高中"
+  },
+  "pedagogy": {
+    "keyPoint": "不平等条约层层加码，中国半殖民地半封建化程度不断加深。",
+    "misconceptions": [
+      "认为《南京条约》后中国已完全沦为半殖民地",
+      "把《辛丑条约》误当作列强侵华的开端",
+      "只背条约名称，不分析主权丧失程度"
+    ],
+    "variables": [
+      "时间轴位置"
+    ]
+  },
+  "caption": {
+    "text": "从《南京条约》到《辛丑条约》，主权层层丧失；二十一条使民族危机进一步加深。",
+    "tone": "insight"
+  },
+  "data": {
+    "kind": "timeline",
+    "nodes": [
+      {
+        "id": "n1",
+        "year": "1842",
+        "place": "南京",
+        "title": "南京条约",
+        "x": 140,
+        "y": 330,
+        "emotion": 18,
+        "poem": {
+          "text": "割香港岛，五口通商",
+          "source": "《南京条约》"
+        }
+      },
+      {
+        "id": "n2",
+        "year": "1860",
+        "place": "北京",
+        "title": "北京条约",
+        "x": 320,
+        "y": 275,
+        "emotion": 38,
+        "poem": {
+          "text": "割九龙司，增开天津",
+          "source": "《北京条约》"
+        }
+      },
+      {
+        "id": "n3",
+        "year": "1895",
+        "place": "马关",
+        "title": "马关条约",
+        "x": 500,
+        "y": 215,
+        "emotion": 65,
+        "poem": {
+          "text": "割台湾，允许日本设厂",
+          "source": "《马关条约》"
+        }
+      },
+      {
+        "id": "n4",
+        "year": "1901",
+        "place": "北京",
+        "title": "辛丑条约",
+        "x": 680,
+        "y": 150,
+        "emotion": 88,
+        "poem": {
+          "text": "赔款四亿五千万两",
+          "source": "《辛丑条约》"
+        }
+      },
+      {
+        "id": "n5",
+        "year": "1915",
+        "place": "北京",
+        "title": "二十一条",
+        "x": 860,
+        "y": 95,
+        "emotion": 96,
+        "poem": {
+          "text": "接受日本二十一条要求",
+          "source": "《民四条约》"
+        }
+      }
+    ],
+    "curveLabel": "半殖民地程度"
+  }
+}

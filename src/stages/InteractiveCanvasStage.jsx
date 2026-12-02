@@ -379,7 +379,8 @@ function arrow(ctx, at, angle, color, size) {
 function label(ctx, text, x, y, color, size, overrideColor, align) {
   ctx.save();
   ctx.fillStyle = overrideColor || color;
-  ctx.font = `500 ${size}px Inter, "Segoe UI", system-ui, sans-serif`;
+  // 大屏可读性底线：任何画布标注不小于 14px
+  ctx.font = `500 ${Math.max(14, size)}px Inter, "Segoe UI", system-ui, sans-serif`;
   ctx.textAlign = align || 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, x, y);
@@ -520,6 +521,8 @@ function CanvasBody({ model, state }) {
         </div>
 
         <div className="mt-auto">
+          <div className="lw-collapse" data-open={showCritical ? 'true' : 'false'}>
+            <div className="lw-collapse-inner">
           {showCritical && (
             <div
               className="rounded-2xl px-5 py-4"
@@ -541,6 +544,8 @@ function CanvasBody({ model, state }) {
               </p>
             </div>
           )}
+            </div>
+          </div>
         </div>
         <RailFooter />
       </div>

@@ -1,19 +1,29 @@
 import React from 'react';
 
 /**
- * 「正在生成」浮层 · 彗星流光环（Comet Arc）
+ * 「正在生成」浮层 · 单层 SVG 渐变弧环
  *
- * 信息层级只保留 3 层：
- *   ① 88px 彗星流光环（环心内嵌等宽秒表）
- *   ② 单行阶段文案 + 4 颗进度微点 + 单行截断的意图
- *   ③ 居中「取消生成」
+ * 只保留 3 层信息：弧环内嵌秒表 / 单行阶段 + 微点 + 单行意图 / 取消生成。
  *
- * 环的机制：底层细轨 + conic-gradient 流光弧（径向 mask 挖出 2px 锐利环）
- * + 同频旋转的高亮领航点 + 模糊外晕层；全部 1.6s linear infinite，纯 CSS 合成层，60fps。
- * 接口仍是一次性 POST（无 SSE），阶段按真实耗时渐近推进。
+ * 弧环不用任何 blur 外晕层（那会在浅色下产生"和主体脱节的灰投影"），
+ * 而是把渐变直接画在一条 SVG 弧线上：stroke 2.5px、圆头、品牌靛蓝→紫蓝→透明，
+ * 靠 global 旋转 + stroke-dasharray 呼吸伸缩表达"系统级加载环"的锐利感；
+ * 深色模式只在路径本体加 drop-shadow，让光晕与弧线融成一体。
  */
 
 const PHASES = ['解析学科模型…', '构建交互参数…', '校验画布防碰撞…', '渲染动态舞台…'];
+
+const CX = 44;
+const CY = 44;
+const R = 41;
+const SWEEP = 268;
+const polar = (deg) => {
+  const a = ((deg - 90) * Math.PI) / 180;
+  return [CX + R * Math.cos(a), CY + R * Math.sin(a)];
+};
+const [AX, AY] = polar(0);
+const [BX, BY] = polar(SWEEP);
+const ARC_D = `M ${AX.toFixed(2)} ${AY.toFixed(2)} A ${R} ${R} 0 1 1 ${BX.toFixed(2)} ${BY.toFixed(2)}`;
 
 export default function GenerationOverlay({ prompt, leaving = false, onCancel }) {
   const [t, setT] = React.useState(0);
@@ -70,20 +80,28 @@ export default function GenerationOverlay({ prompt, leaving = false, onCancel })
           overflow: 'visible',
         }}
       >
-        {/* ① 彗星流光环 + 环心秒表 */}
-        <div className="lw-comet" data-comet aria-hidden="true">
-          <span className="lw-comet-glow" />
-          <span className="lw-comet-track" />
-          <span className="lw-comet-arc" />
-          <span className="lw-comet-headwrap">
-            <span className="lw-comet-head" />
-          </span>
-          <span className="lw-comet-time lw-timer" data-generation-timer>
+        <div className="lw-arc" data-comet aria-hidden="true">
+          <svg width="88" height="88" viewBox="0 0 88 88" style={{ display: 'block', overflow: 'visible' }}>
+            <defs>
+              {/* 渐变沿"弧头 → 弧尾"的弦对齐（userSpaceOnUse），
+                  否则 objectBoundingBox 的对角渐变会把最亮的颜色放到弧尾，视觉上头重脚轻 */}
+              <linearGradient id="lw-arc-grad" gradientUnits="userSpaceOnUse" x1={AX} y1={AY} x2={BX} y2={BY}>
+                <stop offset="0%" stopColor="var(--arc-head)" />
+                <stop offset="52%" stopColor="var(--arc-mid)" />
+                <stop offset="88%" stopColor="var(--arc-tail)" stopOpacity="0.28" />
+                <stop offset="100%" stopColor="var(--arc-tail)" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <circle cx={CX} cy={CY} r={R} fill="none" stroke="var(--comet-track)" strokeWidth="1.5" />
+            <g className="lw-arc-rotor">
+              <path d={ARC_D} fill="none" stroke="url(#lw-arc-grad)" strokeWidth="2.5" strokeLinecap="round" className="lw-arc-path" />
+            </g>
+          </svg>
+          <span className="lw-arc-time lw-timer" data-generation-timer>
             {mm}:{ss}
           </span>
         </div>
 
-        {/* ② 阶段 + 微点 + 意图 */}
         <div className="lw-gen-phase" data-gen-phase={idx}>
           <span key={idx} className="lw-gen-phase-text">
             {PHASES[idx]}
@@ -102,7 +120,6 @@ export default function GenerationOverlay({ prompt, leaving = false, onCancel })
         </div>
         {deep ? <div className="lw-gen-hint">正在深度推演并校验画布布局…</div> : null}
 
-        {/* ③ 出口 */}
         <button type="button" onClick={onCancel} data-cancel-generation className="lw-press lw-gen-cancel">
           取消生成
         </button>
