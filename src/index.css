@@ -518,3 +518,230 @@ svg, .lw-node, .lw-node:focus, .lw-node:focus:not(:focus-visible) {
 
 /* 声纹条在深色下也要有足够对比 */
 [data-theme='board'] [data-voice-indicator] { color: var(--accent); }
+
+/* ══════════════════════════════════════════════════════════════
+   流体光球（Iridescent Orb）· 双主题材质
+══════════════════════════════════════════════════════════════ */
+[data-theme='paper'] {
+  --orb-base: radial-gradient(circle at 32% 24%, #ffffff 0%, #f9fbff 40%, #eff4fa 72%, #e7edf6 100%);
+  --orb-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 8px 20px rgba(255, 255, 255, 0.9),
+    inset 0 -22px 38px rgba(148, 163, 184, 0.3),
+    0 22px 46px -14px rgba(15, 23, 42, 0.28),
+    0 0 0 1px rgba(15, 23, 42, 0.05);
+  --orb-glow: rgba(146, 178, 255, 0.55);
+  --orb-iris-a: conic-gradient(from 200deg, #a6d2ff, #c3b4ff, #ffc0d8, #a4e9ff, #b3c6ff, #a6d2ff);
+  --orb-iris-b: conic-gradient(from 40deg, #bfe1ff, #ffbcd8, #b9c4ff, #c4f0ff, #bfe1ff);
+  --orb-rim: rgba(255, 255, 255, 0.95);
+  --orb-vignette: rgba(206, 222, 242, 0.32);
+  --orb-text-a: #4b5768;
+  --orb-text-b: #ffffff;
+}
+
+[data-theme='board'] {
+  --orb-base: radial-gradient(circle at 34% 24%, #1b2334 0%, #111725 46%, #0b0f19 100%);
+  --orb-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 10px 24px rgba(255, 255, 255, 0.05),
+    inset 0 -24px 42px rgba(0, 0, 0, 0.8),
+    0 24px 50px -16px rgba(0, 0, 0, 0.8),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+  --orb-glow: rgba(160, 90, 255, 0.45);
+  --orb-iris-a: conic-gradient(from 200deg, #ff4fd8, #8b5cf6, #4f46e5, #a855f7, #ff4fd8);
+  --orb-iris-b: conic-gradient(from 40deg, #6d28d9, #db2777, #4338ca, #6d28d9);
+  --orb-rim: rgba(255, 255, 255, 0.18);
+  --orb-vignette: rgba(7, 11, 20, 0.62);
+  --orb-text-a: #c7d2e0;
+  --orb-text-b: #ffffff;
+}
+
+.lw-orb { position: relative; width: 108px; height: 108px; margin: 0 auto; }
+.lw-orb-halo {
+  position: absolute;
+  inset: -30px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, var(--orb-glow) 0%, transparent 62%);
+  filter: blur(12px);
+  animation: lw-orb-pulse 4.4s ease-in-out infinite;
+}
+.lw-orb-sphere {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--orb-base);
+  box-shadow: var(--orb-shadow);
+  isolation: isolate;
+}
+.lw-orb-iris {
+  position: absolute;
+  inset: -38%;
+  background: var(--orb-iris-a);
+  filter: blur(10px) saturate(155%);
+  animation: lw-orb-spin 18s linear infinite;
+  will-change: transform;
+  /* 只在内壁一圈显色：中心留空，才不会糊成一整块实色球 */
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 14%, #000 58%);
+  mask-image: radial-gradient(circle at 50% 50%, transparent 14%, #000 58%);
+}
+.lw-orb-iris--b {
+  background: var(--orb-iris-b);
+  filter: blur(22px);
+  opacity: 0.75;
+  animation: lw-orb-spin-rev 26s linear infinite;
+}
+/* 深色：色环只是"内壁柔焦辉光"，球体本体必须是黑曜石，不能糊成一团紫色 */
+[data-theme='board'] .lw-orb-iris {
+  opacity: 0.95;
+  filter: blur(13px) saturate(165%);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 28%, #000 64%);
+  mask-image: radial-gradient(circle at 50% 50%, transparent 28%, #000 64%);
+}
+[data-theme='board'] .lw-orb-iris--b {
+  opacity: 0.7;
+  filter: blur(24px);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 34%, #000 78%);
+  mask-image: radial-gradient(circle at 50% 50%, transparent 34%, #000 78%);
+}
+
+.lw-orb-vignette {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 44%, transparent 56%, var(--orb-vignette) 100%);
+}
+.lw-orb-cast {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: -16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 50%, rgba(15, 23, 42, 0.28), transparent 70%);
+  filter: blur(7px);
+}
+[data-theme='board'] .lw-orb-cast { background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0.75), transparent 70%); }
+.lw-orb-tint {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  opacity: 0.16;
+  mix-blend-mode: soft-light;
+}
+.lw-orb-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 1px var(--orb-rim),
+    inset 0 14px 26px rgba(255, 255, 255, 0.55),
+    inset 0 -22px 32px rgba(0, 0, 0, 0.14);
+}
+[data-theme='board'] .lw-orb-rim { box-shadow: inset 0 0 0 1px var(--orb-rim), inset 0 14px 26px rgba(255, 255, 255, 0.08), inset 0 -26px 34px rgba(0, 0, 0, 0.6); }
+.lw-orb-specular {
+  position: absolute;
+  left: 13%;
+  top: 7%;
+  width: 56%;
+  height: 44%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 42% 40%, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.24) 46%, transparent 72%);
+  filter: blur(2px);
+}
+[data-theme='board'] .lw-orb-specular { opacity: 0.42; }
+.lw-orb-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  background: linear-gradient(100deg, var(--orb-text-a) 0%, var(--orb-text-a) 40%, var(--orb-text-b) 50%, var(--orb-text-a) 60%, var(--orb-text-a) 100%);
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: lw-shimmer 4.2s linear infinite;
+}
+
+@keyframes lw-orb-spin { to { transform: rotate(360deg); } }
+@keyframes lw-orb-spin-rev { to { transform: rotate(-360deg); } }
+@keyframes lw-orb-pulse {
+  0%, 100% { opacity: 0.5; transform: scale(0.93); }
+  50% { opacity: 0.95; transform: scale(1.05); }
+}
+@keyframes lw-shimmer {
+  0% { background-position: 170% 0; }
+  100% { background-position: -70% 0; }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   全局流体动效（零延迟按压 / 空间连续 / 尊重减弱动效）
+══════════════════════════════════════════════════════════════ */
+.lw-press { transition: transform 100ms ease-out; }
+.lw-press:active { transform: scale(0.97); }
+
+@keyframes lw-view-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.lw-view { animation: lw-view-in 300ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes lw-scrim-in { from { opacity: 0; } to { opacity: 1; } }
+.lw-scrim { animation: lw-scrim-in 220ms ease-out both; }
+
+@keyframes lw-modal-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.972); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.lw-modal { animation: lw-modal-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.lw-morph { animation: lw-modal-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes lw-step-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 var(--accent-weak); }
+  50% { box-shadow: 0 0 0 4px var(--accent-weak); }
+}
+.lw-step-active { animation: lw-step-pulse 2.4s ease-in-out infinite; }
+
+@keyframes lw-mic-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 var(--accent-weak); }
+  50% { box-shadow: 0 0 0 8px var(--accent-weak); }
+}
+
+/* 级联弹层从触发按钮左下角弹起 */
+[data-curriculum-popover] { transform-origin: bottom left; }
+.lw-pop { animation: lw-pop-origin 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes lw-pop-origin {
+  from { opacity: 0; transform: translateY(8px) scale(0.972); transform-origin: bottom left; }
+  to { opacity: 1; transform: translateY(0) scale(1); transform-origin: bottom left; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 全局按压反馈：所有可点元素按下瞬间 scale(0.97)（100ms ease-out） */
+.lw-nav:active { transform: scale(0.97); }
+.lw-showcase:active { transform: translateY(0) scale(0.97); }
+[data-plaza-chip]:active,
+[data-theme-set]:active,
+[data-testid^='dock-'] :active,
+[data-nav]:active { transform: scale(0.97); }
+
+/* 深色下墨黑笔色圆点需要一圈内高光，否则与底栏糊在一起看不见 */
+[data-theme='board'] [data-ink] { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.38); }
+[data-ink][aria-pressed='true'] { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
+
+/* 声纹柱在深色底上提亮一档 */
+[data-theme='board'] [data-voice-indicator] span span { opacity: 0.85; }

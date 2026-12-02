@@ -3,9 +3,12 @@ import PromptBar from './PromptBar.jsx';
 import { IconArrowLeft, IconPencil, IconUndo, IconWindow } from '../lib/icons.jsx';
 
 /**
- * 教具页底部三胶囊悬浮 Dock（Figma 02 1:1）
- *   左：返回首页 ｜ 中：AI 输入条（含学段学科 + 语音 + 发送）｜ 右：批注 / 刷新 / 小窗
- * 高度 74，圆角 24，间距 24；阴影走 --shadow-dock-btn / --shadow-dock-input。
+ * 教具页底部 Dock：三胶囊 ⇄ 批注工具条的「原位变形」（In-Place Morphing）
+ *
+ *  - 两态共用同一个底部锚点（top:944，水平居中），手永远留在底部触控热区；
+ *  - 主画布 100% 零遮挡：批注条不再是悬浮在顶部的浮层；
+ *  - 变形用 opacity + translateY + scale 的交叉过渡（240ms，苹果流体缓动），
+ *    不做宽度动画（宽度动画会带动中间胶囊抖动）。
  */
 
 function CapButton({ icon, label, onClick, active, ariaLabel, testId }) {
@@ -17,12 +20,91 @@ function CapButton({ icon, label, onClick, active, ariaLabel, testId }) {
       aria-pressed={active || undefined}
       data-testid={testId}
       title={label}
-      className="flex items-center gap-2 transition-colors"
+      className="lw-press flex items-center gap-2 transition-colors"
       style={{ color: active ? 'var(--accent)' : 'var(--ink-2)', fontSize: 18, lineHeight: 1.5, whiteSpace: 'nowrap', flexShrink: 0 }}
     >
       <span className="flex shrink-0 items-center justify-center" style={{ width: 24, height: 24 }}>{icon}</span>
       <span style={{ whiteSpace: 'nowrap' }}>{label}</span>
     </button>
+  );
+}
+
+const INKS = [
+  { v: '#18181B', label: '墨黑' },
+  { v: '#E11D48', label: '重点红' },
+  { v: '#4F46E5', label: '学科靛' },
+];
+
+function AnnotationBar({ penColor, onPen, onUndo, onClear, onDone }) {
+  return (
+    <div
+      data-annotation-toolbar
+      className="lw-dock-btn lw-morph flex items-center"
+      style={{ height: 74, padding: '0 20px', gap: 12, justifySelf: 'center' }}
+    >
+      <div className="flex items-center" style={{ gap: 10, paddingRight: 4 }} role="group" aria-label="笔色">
+        {INKS.map((c) => (
+          <button
+            key={c.v}
+            type="button"
+            data-ink={c.v}
+            aria-label={`笔色 ${c.label}`}
+            aria-pressed={penColor === c.v}
+            onClick={() => onPen(c.v)}
+            className="lw-press rounded-full"
+            style={{
+              width: 38,
+              height: 38,
+              background: c.v,
+              outline: penColor === c.v ? '2px solid var(--accent)' : '1px solid var(--hairline)',
+              outlineOffset: penColor === c.v ? 3 : 0,
+              transform: penColor === c.v ? 'scale(1.06)' : 'none',
+              transition: 'transform 140ms var(--ease-ios), outline-color 160ms var(--ease-ios)',
+            }}
+          />
+        ))}
+      </div>
+
+      <span aria-hidden="true" style={{ width: 1, height: 38, background: 'var(--hairline)', flexShrink: 0 }} />
+
+      <button
+        type="button"
+        data-tool="undo"
+        onClick={onUndo}
+        className="lw-press rounded-full"
+        style={{ height: 48, padding: '0 16px', fontSize: 16, color: 'var(--ink-2)', whiteSpace: 'nowrap' }}
+      >
+        撤销一笔
+      </button>
+      <button
+        type="button"
+        data-tool="clear"
+        onClick={onClear}
+        className="lw-press rounded-full"
+        style={{ height: 48, padding: '0 16px', fontSize: 16, color: 'var(--ink-2)', whiteSpace: 'nowrap' }}
+      >
+        清空笔迹
+      </button>
+      <button
+        type="button"
+        data-tool="done"
+        onClick={onDone}
+        className="lw-press"
+        style={{
+          height: 48,
+          padding: '0 22px',
+          borderRadius: 999,
+          fontSize: 16,
+          fontWeight: 500,
+          color: 'var(--accent)',
+          background: 'var(--accent-weak)',
+          border: '1px solid var(--accent-line)',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        完成批注
+      </button>
+    </div>
   );
 }
 
@@ -39,49 +121,93 @@ export default function Dock({
   onToast,
   onAnnotate,
   annotating,
+  penColor,
+  onPen,
+  onUndo,
+  onClear,
   onReset,
   onPip,
   pip,
 }) {
+  const [barMounted, setBarMounted] = React.useState(false);
+  const [barLeaving, setBarLeaving] = React.useState(false);
+
+  React.useEffect(() => {
+    if (annotating) {
+      setBarMounted(true);
+      setBarLeaving(false);
+      return undefined;
+    }
+    if (!barMounted) return undefined;
+    setBarLeaving(true);
+    const t = setTimeout(() => {
+      setBarMounted(false);
+      setBarLeaving(false);
+    }, 240);
+    return () => clearTimeout(t);
+  }, [annotating, barMounted]);
+
   const Divider = () => <span aria-hidden="true" style={{ width: 1, height: 38, background: 'var(--hairline)', flexShrink: 0 }} />;
 
   return (
-    <div data-dock className="absolute flex items-center" style={{ left: '50%', top: 944, transform: 'translateX(-50%)', gap: 24 }}>
-      {/* 左胶囊 */}
-      <div className="lw-dock-btn flex shrink-0 items-center" style={{ height: 74, padding: '18px 24px' }}>
-        <CapButton icon={<IconArrowLeft size={24} />} label="返回首页" onClick={onBack} ariaLabel="返回首页" testId="dock-back" />
-      </div>
+    <div
+      data-dock
+      className="absolute"
+      style={{ left: '50%', top: 944, transform: 'translateX(-50%)', width: 1582, display: 'grid', placeItems: 'start center' }}
+    >
+      {/* 三胶囊 */}
+      <div
+        className="flex items-center"
+        style={{
+          gridArea: '1 / 1',
+          gap: 24,
+          opacity: annotating ? 0 : 1,
+          transform: annotating ? 'translateY(10px) scale(0.97)' : 'translateY(0) scale(1)',
+          transition: 'opacity 200ms var(--ease-ios), transform 240ms var(--ease-ios)',
+          pointerEvents: annotating ? 'none' : 'auto',
+        }}
+        data-dock-row
+      >
+        <div className="lw-dock-btn flex shrink-0 items-center" style={{ height: 74, padding: '18px 24px' }}>
+          <CapButton icon={<IconArrowLeft size={24} />} label="返回首页" onClick={onBack} ariaLabel="返回首页" testId="dock-back" />
+        </div>
 
-      {/* 中胶囊：AI 输入 */}
-      <PromptBar
-        variant="dock"
-        value={prompt}
-        onChange={onPromptChange}
-        onSubmit={onSubmit}
-        onCancel={onCancel}
-        busy={busy}
-        elapsed={elapsed}
-        anchor={anchor}
-        onAnchorChange={onAnchorChange}
-        onToast={onToast}
-        placeholder="输入想法来微调或重新生成教具"
-      />
-
-      {/* 右胶囊 */}
-      <div className="lw-dock-btn flex shrink-0 items-center" style={{ height: 74, padding: '18px 24px', gap: 28 }}>
-        <CapButton
-          icon={<IconPencil size={24} />}
-          label="批注"
-          onClick={onAnnotate}
-          active={annotating}
-          ariaLabel="批注"
-          testId="dock-annotate"
+        <PromptBar
+          variant="dock"
+          value={prompt}
+          onChange={onPromptChange}
+          onSubmit={onSubmit}
+          onCancel={onCancel}
+          busy={busy}
+          elapsed={elapsed}
+          anchor={anchor}
+          onAnchorChange={onAnchorChange}
+          onToast={onToast}
+          placeholder="输入想法来微调或重新生成教具"
         />
-        <Divider />
-        <CapButton icon={<IconUndo size={24} />} label="刷新" onClick={onReset} ariaLabel="重置教具状态" testId="dock-reset" />
-        <Divider />
-        <CapButton icon={<IconWindow size={24} />} label="小窗" onClick={onPip} active={pip} ariaLabel="小窗预览" testId="dock-pip" />
+
+        <div className="lw-dock-btn flex shrink-0 items-center" style={{ height: 74, padding: '18px 24px', gap: 28 }}>
+          <CapButton icon={<IconPencil size={24} />} label="批注" onClick={onAnnotate} active={annotating} ariaLabel="批注" testId="dock-annotate" />
+          <Divider />
+          <CapButton icon={<IconUndo size={24} />} label="刷新" onClick={onReset} ariaLabel="重置教具状态" testId="dock-reset" />
+          <Divider />
+          <CapButton icon={<IconWindow size={24} />} label="小窗" onClick={onPip} active={pip} ariaLabel="小窗预览" testId="dock-pip" />
+        </div>
       </div>
+
+      {/* 批注工具条：同一锚点原位变形 */}
+      {barMounted && (
+        <div
+          style={{
+            gridArea: '1 / 1',
+            opacity: barLeaving ? 0 : 1,
+            transform: barLeaving ? 'translateY(10px) scale(0.97)' : 'translateY(0) scale(1)',
+            transition: 'opacity 180ms var(--ease-ios), transform 220ms var(--ease-ios)',
+          }}
+        >
+          <AnnotationBar penColor={penColor} onPen={onPen} onUndo={onUndo} onClear={onClear} onDone={onAnnotate} />
+        </div>
+      )}
     </div>
   );
 }

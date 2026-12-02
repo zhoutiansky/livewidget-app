@@ -59,6 +59,16 @@ npm run dev          # http://127.0.0.1:5180
 | 小窗 | Web 端页内画中画（缩放克隆 Stage，`pointer-events:none`）；Electron 侧可接管 `window.__LW_PIP__ = { open, close, toggle, isOpen }` |
 | Design Tokens | `--shadow-dock-btn` / `--shadow-dock-input` / `--shadow-popover` 三组 iOS 悬浮阴影，统一 `#0F172A` 基底；画布 `#F6F7F9`、墨黑 `#111827`、发丝环 `rgba(15,23,42,0.07)`、卡片圆角 20 / 输入条 24 / 弹层 16 |
 
+## 第四棒：流体光球 / 原位变形 / 全局动效
+
+| 能力 | 实现 |
+| --- | --- |
+| 流体光球 | `GenerationOverlay` 内的纯 CSS 球体（108px）：浅色=珍珠液态玻璃（白瓷球底 + 低饱和虹彩 conic-gradient 沿内壁 360° 旋转 + 镜面高光 + 落地投影）；深色=深空黑曜石（#0B0F19 球底 + 洋红/紫罗兰/靛蓝色环 + 深 inset）。球心 GENERATING 用渐变裁字做 Shimmer |
+| 批注原位变形 | 底部 Dock 与批注工具条共用一个锚点（top:944），用 opacity + translateY + scale 交叉过渡互换；顶部悬浮条已彻底移除，主画布零遮挡 |
+| 语音 UI | 声纹与录音时长移到麦克风按钮正左侧（输入区保持干净）；录音中按钮变实心圆 + 白色停止方块 ■ + 呼吸光环，点击即停止并释放轨道 |
+| 全局动效 | `:active` 100ms `scale(.97)` 即时反馈；视图切换 300ms 淡入位移（`cubic-bezier(.22,1,.36,1)`）；级联弹层 `transform-origin: bottom left` 弹起；浮层/审题卡缩放弹入；全局 `prefers-reduced-motion: reduce` 兜底 |
+| 设计调试 | `?orb=1` 静态渲染光球浮层（不触发生成），用于快速迭代材质 |
+
 ## 第三棒：生成浮层 / 语音 / 画布绘制契约
 
 | 能力 | 实现 |

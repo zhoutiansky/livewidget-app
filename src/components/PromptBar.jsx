@@ -88,14 +88,7 @@ export default function PromptBar({
     >
       <CurriculumPicker anchor={anchor} onChange={onAnchorChange} labelSize={18} triggerId={`${variant}-curriculum-trigger`} />
 
-      {voice.listening ? (
-        <span className="flex shrink-0 items-center" style={{ gap: 10 }} data-voice-indicator>
-          <VoiceWave level={voice.level} active height={22} />
-          <span style={{ fontSize: 14, lineHeight: 1.4, color: 'var(--accent)', whiteSpace: 'nowrap' }}>正在聆听，点击结束</span>
-        </span>
-      ) : (
-        <span aria-hidden="true" style={{ width: 1, height: 38, background: 'rgba(15,23,42,0.15)', flexShrink: 0 }} />
-      )}
+      <span aria-hidden="true" style={{ width: 1, height: 38, background: 'rgba(15,23,42,0.15)', flexShrink: 0 }} />
 
       <input
         ref={inputRef}
@@ -108,7 +101,7 @@ export default function PromptBar({
             submit();
           }
         }}
-        placeholder={voice.listening ? '正在聆听…' : placeholder}
+        placeholder={placeholder}
         className="min-w-0 flex-1 bg-transparent outline-none"
         style={{ fontSize: 18, lineHeight: 1.5, color: 'var(--ink)' }}
       />
@@ -120,22 +113,43 @@ export default function PromptBar({
         </span>
       )}
 
+      {/* 录音态：声纹 + 极简时长紧贴麦克风右侧（手部热区不动） */}
+      {voice.listening && (
+        <span className="flex shrink-0 items-center" style={{ gap: 8 }} data-voice-indicator>
+          <VoiceWave level={voice.level} active height={24} />
+          <span
+            className="lw-timer"
+            style={{ fontSize: 13, lineHeight: 1, color: 'var(--ink-3)', fontVariantNumeric: 'tabular-nums' }}
+            data-voice-timer
+          >
+            {String(Math.floor(voice.seconds / 60)).padStart(2, '0')}:{String(voice.seconds % 60).padStart(2, '0')}
+          </span>
+        </span>
+      )}
+
       <button
         type="button"
         onClick={toggleVoice}
         aria-label={voice.listening ? '停止语音输入' : '语音输入'}
-        title={voice.listening ? '正在聆听…再点一次结束' : '语音输入'}
+        title={voice.listening ? '正在聆听…点击停止' : '语音输入'}
         data-voice-toggle
-        className="flex shrink-0 items-center justify-center rounded-full transition-colors"
+        className="lw-press flex shrink-0 items-center justify-center rounded-full transition-all"
         style={{
           width: 56,
           height: 56,
-          color: voice.listening ? 'var(--accent)' : 'var(--ink)',
-          background: voice.listening ? 'var(--accent-weak)' : 'transparent',
-          boxShadow: voice.listening ? '0 0 0 3px var(--accent-weak)' : 'none',
+          color: voice.listening ? '#ffffff' : 'var(--ink)',
+          background: voice.listening ? 'var(--accent)' : 'transparent',
+          boxShadow: voice.listening ? '0 0 0 4px var(--accent-weak)' : 'none',
+          animation: voice.listening ? 'lw-mic-breathe 1.8s ease-in-out infinite' : 'none',
         }}
       >
-        <IconVoice size={32} />
+        {voice.listening ? (
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+            <rect x="4" y="4" width="14" height="14" rx="4" fill="currentColor" />
+          </svg>
+        ) : (
+          <IconVoice size={32} />
+        )}
       </button>
 
       <button

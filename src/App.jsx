@@ -67,6 +67,7 @@ function readUrlState() {
     theme,
     json: q.get('json') === '1',
     cover: q.get('cover') === '1',
+    orb: q.get('orb') === '1',   // 设计调试：静态渲染光球浮层，便于快速迭代材质
     state: {
       ...base,
       ...(q.has('angle') ? { angle: Number(q.get('angle')) } : {}),
@@ -99,6 +100,7 @@ export default function App() {
 
   const library = useLibrary();
   const [cover] = React.useState(boot.cover);
+  const [orbOnly] = React.useState(boot.orb);
 
   const [homePrompt, setHomePrompt] = React.useState('');
   const [dockPrompt, setDockPrompt] = React.useState('');
@@ -197,6 +199,13 @@ export default function App() {
     setView('teach');
   };
 
+  const toggleAnnotate = () => {
+    setAnnotating((prev) => {
+      notify('ok', prev ? '已结束批注（笔迹保留，可直接操作控件）' : '批注模式：直接在画面上书写');
+      return !prev;
+    });
+  };
+
   const reset = () => {
     setStageState(meta.init(model));
     if (annotationRef.current) annotationRef.current.clear();
@@ -288,6 +297,14 @@ export default function App() {
   const questionCard = qm ? <QuestionCard qm={qm} onOpen={() => setQuestionOpen(true)} /> : null;
   const stageH = hasControls ? 682 : 785;
 
+  if (orbOnly) {
+    return (
+      <div data-theme={theme} style={{ position: 'fixed', inset: 0, background: 'var(--canvas)' }}>
+        <GenerationOverlay prompt="讲一下合成氨与勒夏特列原理，能拖动温度和压强看平衡移动" anchorLabel="自动识别" onCancel={() => {}} />
+      </div>
+    );
+  }
+
   /* ?cover=1：隐藏顶栏 / 控件 / Dock / 遥测栏，只留主白卡内容区 —— 供封面裁切脚本按 2x 渲染 */
   if (cover) {
     return (
@@ -339,7 +356,7 @@ export default function App() {
         )}
 
         {view === 'home' && (
-          <main className="relative min-w-0 flex-1" data-view="home">
+          <main key="home" className="lw-view relative min-w-0 flex-1" data-view="home">
             <HomeView
               anchor={anchor}
               onAnchorChange={changeAnchor}
@@ -357,7 +374,7 @@ export default function App() {
         )}
 
         {view === 'library' && (
-          <main className="relative min-w-0 flex-1" data-view="library">
+          <main key="library" className="lw-view relative min-w-0 flex-1" data-view="library">
             <LibraryView
               items={library}
               onOpen={(rec) => openWidget(rec.widget)}
@@ -370,13 +387,13 @@ export default function App() {
         )}
 
         {view === 'plaza' && (
-          <main className="relative min-w-0 flex-1" data-view="plaza">
+          <main key="plaza" className="lw-view relative min-w-0 flex-1" data-view="plaza">
             <PlazaView onOpen={(w) => openWidget(w)} theme={theme} />
           </main>
         )}
 
         {view === 'teach' && (
-          <main className="relative min-w-0 flex-1" data-view="teach" data-accent={accent}>
+          <main key="teach" className="lw-view relative min-w-0 flex-1" data-view="teach" data-accent={accent}>
             <header className="absolute flex items-center" style={{ left: 168, top: 51, width: 1584, gap: 20 }}>
               <span style={{ fontSize: 18, lineHeight: 1.5, color: 'var(--accent)', whiteSpace: 'nowrap' }}>
                 {model.meta.subject}
@@ -440,11 +457,12 @@ export default function App() {
               anchor={anchor}
               onAnchorChange={changeAnchor}
               onToast={({ kind, text }) => notify(kind, text)}
-              onAnnotate={() => {
-                setAnnotating((a) => !a);
-                notify('ok', annotating ? '已结束批注（笔迹保留，可直接操作控件）' : '批注模式：直接在画面上书写');
-              }}
+              onAnnotate={toggleAnnotate}
               annotating={annotating}
+              penColor={penColor}
+              onPen={setPenColor}
+              onUndo={() => annotationRef.current?.undo()}
+              onClear={() => annotationRef.current?.clear()}
               onReset={reset}
               onPip={() => setPip((v) => !v)}
               pip={pip}
@@ -494,48 +512,6 @@ export default function App() {
           </div>
         )}
 
-        {annotating && (
-          <div
-            data-annotation-toolbar
-            className="rise absolute left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full py-2 pl-3 pr-2"
-            style={{ top: 60, background: 'var(--surface)', border: '1px solid var(--hairline)', boxShadow: 'var(--shadow-float)' }}
-          >
-            {[
-              { v: '#18181B', label: '墨黑' },
-              { v: '#E11D48', label: '重点红' },
-              { v: '#4F46E5', label: '学科靛' },
-            ].map((c) => (
-              <button
-                key={c.v}
-                data-ink={c.v}
-                aria-label={`笔色 ${c.label}`}
-                onClick={() => setPenColor(c.v)}
-                className="h-[36px] w-[36px] rounded-full transition-transform"
-                style={{
-                  background: c.v,
-                  outline: penColor === c.v ? '2px solid var(--accent)' : '1px solid var(--hairline)',
-                  outlineOffset: penColor === c.v ? 3 : 0,
-                  transform: penColor === c.v ? 'scale(1.06)' : 'none',
-                }}
-              />
-            ))}
-            <span className="mx-1 h-6 w-px" style={{ background: 'var(--hairline)' }} />
-            <button data-tool="undo" onClick={() => annotationRef.current?.undo()} className="rounded-full px-4 py-2 text-[14px]" style={{ color: 'var(--ink-2)' }}>
-              撤销一笔
-            </button>
-            <button data-tool="clear" onClick={() => annotationRef.current?.clear()} className="rounded-full px-4 py-2 text-[14px]" style={{ color: 'var(--ink-2)' }}>
-              清空笔迹
-            </button>
-            <button
-              data-tool="done"
-              onClick={() => setAnnotating(false)}
-              className="rounded-full px-5 py-2 text-[14px] font-medium"
-              style={{ background: 'var(--accent-weak)', color: 'var(--accent)' }}
-            >
-              完成批注
-            </button>
-          </div>
-        )}
 
         {sheet && (
           <Sheet
@@ -554,9 +530,9 @@ export default function App() {
         )}
 
         {questionOpen && qm && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(15,23,42,0.28)' }} onClick={() => setQuestionOpen(false)}>
+          <div className="lw-scrim fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(15,23,42,0.28)' }} onClick={() => setQuestionOpen(false)}>
             <div
-              className="rounded-[24px]"
+              className="lw-modal rounded-[24px]"
               style={{ maxWidth: '76%', padding: '36px 40px', background: 'var(--surface)', boxShadow: '0 24px 80px rgba(15,23,42,0.22)' }}
               onClick={(e) => e.stopPropagation()}
               data-question-modal

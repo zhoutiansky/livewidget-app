@@ -43,7 +43,8 @@ function createRecognizer() {
 export function useVoiceInput({ onText, onError, onStateChange } = {}) {
   const [listening, setListening] = React.useState(false);
   const [level, setLevel] = React.useState(0);
-  const refs = React.useRef({ stream: null, ctx: null, raf: 0, recog: null, stopping: false, finalText: '' });
+  const [seconds, setSeconds] = React.useState(0);
+  const refs = React.useRef({ stream: null, ctx: null, raf: 0, recog: null, stopping: false, finalText: '', timer: 0 });
 
   const emitState = (s) => onStateChange?.(s);
 
@@ -51,6 +52,10 @@ export function useVoiceInput({ onText, onError, onStateChange } = {}) {
     const R = refs.current;
     cancelAnimationFrame(R.raf);
     R.raf = 0;
+    if (R.timer) {
+      clearInterval(R.timer);
+      R.timer = 0;
+    }
     if (R.stream) {
       R.stream.getTracks().forEach((t) => {
         try {
@@ -198,9 +203,11 @@ export function useVoiceInput({ onText, onError, onStateChange } = {}) {
       // InvalidStateError：已在运行，忽略
     }
     setListening(true);
+    setSeconds(0);
+    R.timer = setInterval(() => setSeconds((v) => v + 1), 1000);
     emitState('listening');
     return true;
   }, [listening, onError, onText, releaseAudio, stop]);
 
-  return { listening, level, start, stop, supported: speechSupported() };
+  return { listening, level, seconds, start, stop, supported: speechSupported() };
 }
