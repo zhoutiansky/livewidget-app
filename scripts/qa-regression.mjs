@@ -834,7 +834,7 @@ assert(toastTeach && toastTeach.drift <= 2, '[对抗7] 教具页 Toast 水平居
 assert(toastTeach && toastTeach.hostPosition === 'fixed', '[对抗7] Toast 使用 fixed 挂载容器', toastTeach && toastTeach.hostPosition);
 
 await goto(page, BASE, 1200);
-await evaluate(page, '(() => { const bar = document.querySelector("[data-prompt-bar=home]"); const input = bar && bar.querySelector("input"); input && input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); })()');
+await evaluate(page, '(() => { const input = document.querySelector("[data-prompt-input=home]"); input && input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); })()');
 const toastHome = await toastCenter('home');
 assert(toastHome !== null, '[对抗7] 首页 Toast 出现');
 assert(toastHome && toastHome.drift <= 2, '[对抗7] 首页 Toast 水平居中（≤2px）', toastHome && toastHome.drift);
@@ -1417,11 +1417,141 @@ await goto(page, BASE, 800);
 await setViewport(1920, 1080);
 await sleep(200);
 
+/* ══════════ 27. 对抗门禁：v1.2 图片录入（上传 / 粘贴 / 预览 / 只传图发送） ══════════ */
+await goto(page, BASE, 1200);
+await setViewport(1920, 1080);
+await sleep(300);
+
+const imgUI = await J(`(() => {
+  const bar = document.querySelector('[data-prompt-bar=home]');
+  if (!bar) return 'null';
+  const btn = bar.querySelector('[data-image-button]');
+  const input = bar.querySelector('[data-image-input]');
+  const r = btn ? btn.getBoundingClientRect() : null;
+  return JSON.stringify({
+    hasBtn: !!btn,
+    hasInput: !!input,
+    accept: input ? input.getAttribute('accept') : null,
+    size: r ? [Math.round(r.width), Math.round(r.height)] : null,
+  });
+})()`);
+assert(imgUI !== null, '[对抗20] 首页输入条存在');
+assert(imgUI.hasBtn && imgUI.hasInput, '[对抗20] 图片按钮与隐藏文件输入都在', imgUI);
+assert(imgUI.accept === 'image/*', '[对抗20] 文件输入只接受图片', imgUI.accept);
+assert(imgUI.size && imgUI.size[0] >= 40 && imgUI.size[1] >= 40, '[对抗20] 图片按钮热区 ≥40px', imgUI.size);
+
+/* 走真实链路：File → 压缩 → 预览 */
+const attached = await J(`(async () => {
+  const c = document.createElement('canvas');
+  c.width = 1400; c.height = 900;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.fillStyle = '#111827'; ctx.font = '64px sans-serif'; ctx.fillText('已知 AB = 3, BC = 4, 求 AC', 60, 220);
+  const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+  const file = new File([blob], 'paper.png', { type: 'image/png' });
+  const input = document.querySelector('[data-image-input]');
+  const dt = new DataTransfer();
+  dt.items.add(file);
+  input.files = dt.files;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  return '1';
+})()`);
+await sleep(1400);
+const preview = await J(`(() => {
+  const box = document.querySelector('[data-image-preview]');
+  if (!box) return 'null';
+  const img = box.querySelector('img');
+  return JSON.stringify({
+    src: img ? img.src.slice(0, 22) : null,
+    natural: img ? [img.naturalWidth, img.naturalHeight] : null,
+    hasRemove: !!box.querySelector('[data-image-remove]'),
+    inView: (() => { const r = box.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth && r.top >= 0; })(),
+  });
+})()`);
+assert(preview !== null, '[对抗20] 选择图片后出现缩略图预览', attached);
+assert(preview && preview.src === 'data:image/jpeg;base64', '[对抗20] 压缩输出 JPEG DataURL', preview && preview.src);
+assert(preview && preview.natural && Math.max(preview.natural[0], preview.natural[1]) <= 1280, '[对抗20] 长边压缩到 ≤1280px', preview && preview.natural);
+assert(preview && preview.hasRemove && preview.inView, '[对抗20] 预览有删除按钮且在可视区内', preview);
+
+/* 只传图不写字 → 发送体必须带 imageBase64 与默认指令 */
+const sent = await J(`(async () => {
+  const w = await (await fetch('/docs/generated/semicolonial.json')).json();
+  const orig = window.fetch;
+  window.__LW_BODY__ = null;
+  window.fetch = async (url, opts) => {
+    if (String(url).includes('/api/generate')) {
+      window.__LW_BODY__ = JSON.parse(opts.body || '{}');
+      return new Response(JSON.stringify({ ok: true, widget: w, repairs: [], attempts: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return orig(url, opts);
+  };
+  return '1';
+})()`);
+await sleep(250);
+await evaluate(page, `(() => { const b = document.querySelector('[aria-label="生成教具"]'); if (b) b.click(); return '1'; })()`);
+await sleep(2200);
+const payload = await J(`(() => {
+  const b = window.__LW_BODY__;
+  if (!b) return 'null';
+  return JSON.stringify({
+    prompt: b.prompt,
+    hasImage: typeof b.imageBase64 === 'string' && b.imageBase64.startsWith('data:image/jpeg;base64,'),
+    imgKB: b.imageBase64 ? Math.round(b.imageBase64.length / 1024) : 0,
+    previewGone: !document.querySelector('[data-image-preview]'),
+    view: document.querySelector('[data-view]')?.getAttribute('data-view'),
+  });
+})()`);
+assert(payload !== null, '[对抗20] 发送时捕获到请求体', sent);
+assert(payload && payload.hasImage, '[对抗20] 请求体携带 imageBase64', payload && payload.imgKB);
+assert(payload && payload.prompt === '请识别图片中的题目，并生成适合大屏课堂讲解的交互式教学教具', '[对抗20] 只传图时自动补默认指令', payload && payload.prompt);
+assert(payload && payload.view === 'teach', '[对抗20] 图片生成成功后进入教具页', payload && payload.view);
+assert(payload && payload.previewGone, '[对抗20] 发送成功后清空缩略图', payload && payload.previewGone);
+
+/* 删除按钮 */
+await goto(page, BASE, 900);
+await setViewport(1920, 1080);
+await sleep(250);
+await J(`(async () => {
+  const c = document.createElement('canvas');
+  c.width = 300; c.height = 200;
+  c.getContext('2d').fillRect(0, 0, 300, 200);
+  const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+  const input = document.querySelector('[data-image-input]');
+  const dt = new DataTransfer();
+  dt.items.add(new File([blob], 'x.png', { type: 'image/png' }));
+  input.files = dt.files;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  return '1';
+})()`);
+await sleep(1200);
+await clickAt('[data-image-remove]');
+await sleep(400);
+const removed = await evaluate(page, "!document.querySelector('[data-image-preview]')");
+assert(removed === '1' || removed === true, '[对抗20] 点 × 可移除图片', removed);
+
+/* 服务端纯函数：图片字段校验与 10MB 上限 */
+const serverMod = await import('../server/livewidget.mjs');
+const pngUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+assert(serverMod.normalizeImage(pngUrl) === pngUrl, '[对抗20] 合法图片 DataURL 原样通过');
+assert(serverMod.normalizeImage('data:image/gif;base64,AAAA') === null, '[对抗20] 非 png/jpeg/webp 被拒绝');
+assert(serverMod.normalizeImage('not-a-data-url') === null, '[对抗20] 非法字符串被拒绝');
+assert(serverMod.normalizeImage('') === null && serverMod.normalizeImage(undefined) === null, '[对抗20] 空值安全');
+assert(serverMod.MAX_BODY_BYTES === 10 * 1024 * 1024, '[对抗20] 请求体上限为 10MB', serverMod.MAX_BODY_BYTES);
+
+await goto(page, BASE, 700);
+
 /* ══════════ 7. 全局溢出与日志 ══════════ */
 const sc = await globalScroll();
 assert(sc.sh === 1080, '页面无纵向溢出（scrollHeight = 1080）', sc);
 assert(sc.sw === 1920, '页面无横向溢出（scrollWidth = 1920）', sc);
 assert(consoleIssues.length === 0, '控制台 0 error / 0 warning', consoleIssues.slice(0, 5));
+
+/* 收尾：关掉本次自动化标签页，避免多次连跑时标签堆积导致渲染节流 */
+try {
+  await page.send("Target.closeTarget", { targetId: page.targetId });
+} catch {
+  /* ignore */
+}
 
 /* ══════════ 汇总 ══════════ */
 for (const l of logs) console.log(`${l.ok ? 'PASS' : 'FAIL'}  ${l.msg}`);

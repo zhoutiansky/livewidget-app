@@ -2,7 +2,8 @@ import React from 'react';
 import CurriculumPicker from './CurriculumPicker.jsx';
 import VoiceWave from './VoiceWave.jsx';
 import { useVoiceInput, cloudAsrReady, transcribeBlob } from '../lib/voice.js';
-import { IconVoice, IconArrowUp, IconStop } from '../lib/icons.jsx';
+import { IconVoice, IconArrowUp, IconStop, IconImage } from '../lib/icons.jsx';
+import { compressImage, pickImageFile, isImageFile } from '../utils/imageCompress.js';
 
 /**
  * AI 输入条：首页大输入框与教具页 Dock 中胶囊的同一个实现。
@@ -25,10 +26,49 @@ export default function PromptBar({
   placeholder,
   onToast,
   autoFocus = false,
+  image = null,
+  onImageChange,
 }) {
   const inputRef = React.useRef(null);
   const baseRef = React.useRef('');
+  const fileRef = React.useRef(null);
   const home = variant === 'home';
+  const [dragOver, setDragOver] = React.useState(false);
+  const [imageBusy, setImageBusy] = React.useState(false);
+
+  /** 收图 → 压缩 → 回传；任何失败都给居中 Toast，绝不静默 */
+  const attachImage = React.useCallback(
+    async (file) => {
+      if (!file) return;
+      if (!isImageFile(file)) {
+        onToast?.({ kind: 'error', text: '只支持图片文件（PNG / JPG / WebP）' });
+        return;
+      }
+      setImageBusy(true);
+      try {
+        const shot = await compressImage(file);
+        onImageChange?.(shot);
+        onToast?.({ kind: 'ok', text: `已添加图片 ${shot.width}×${shot.height}` });
+      } catch (e) {
+        onToast?.({ kind: 'error', text: e.message || '图片处理失败' });
+      } finally {
+        setImageBusy(false);
+      }
+    },
+    [onImageChange, onToast],
+  );
+
+  /* 主区域粘贴：剪贴板里有图片就直接挂载（不影响文本粘贴） */
+  React.useEffect(() => {
+    const onPaste = (e) => {
+      const file = pickImageFile(e.clipboardData);
+      if (!file) return;
+      e.preventDefault();
+      attachImage(file);
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [attachImage]);
 
   /* 云端 ASR 可用时优先走 /api/asr，否则保持浏览器识别（同一套 UI 与错误提示） */
   const [asrReady, setAsrReady] = React.useState(false);
@@ -94,20 +134,116 @@ export default function PromptBar({
     <div
       className="lw-dock-input flex items-center"
       data-prompt-bar={variant}
+      onDragOver={(e) => {
+        if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
+        e.preventDefault();
+        setDragOver(true);
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(e) => {
+        const file = pickImageFile(e.dataTransfer);
+        setDragOver(false);
+        if (!file) return;
+        e.preventDefault();
+        attachImage(file);
+      }}
       style={{
-        /* 首页：跟随共享容器；教具底栏：flex:1 1 auto 真实填满中间全部空间 */
+        /* 首页：跟随共享容器；教具底栏：flex:1 1 0% 真实填满中间全部空间 */
         flex: home ? '0 0 auto' : '1 1 0%',
         width: home ? '100%' : 'auto',
         minWidth: 0,
         maxWidth: 'none',
+        position: 'relative',
+        outline: dragOver ? '2px dashed var(--accent)' : 'none',
+        outlineOffset: dragOver ? -4 : 0,
         height: home ? 72 : 74,
         padding: '8px 24px',
         gap: 16,
       }}
     >
+      {/* 已挂载图片：输入框上方的紧凑缩略图（不改变输入条高度，避免破坏底栏对齐） */}
+      {image ? (
+        <div
+          data-image-preview
+          className="lw-pop flex items-center gap-2"
+          style={{
+            position: 'absolute',
+            left: 24,
+            bottom: 'calc(100% + 8px)',
+            padding: 6,
+            borderRadius: 12,
+            background: 'var(--surface)',
+            border: '1px solid var(--hairline)',
+            boxShadow: 'var(--shadow-card)',
+            zIndex: 5,
+          }}
+        >
+          <img
+            src={image.dataUrl}
+            alt="待识别图片"
+            data-image-thumb
+            style={{ width: 56, height: 42, objectFit: 'cover', borderRadius: 8, display: 'block' }}
+          />
+          <span style={{ fontSize: 12, lineHeight: 1.4, color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>
+            {image.width}×{image.height}
+          </span>
+          <button
+            type="button"
+            data-image-remove
+            aria-label="移除图片"
+            title="移除图片"
+            onClick={() => onImageChange?.(null)}
+            className="lw-press flex items-center justify-center rounded-full"
+            style={{
+              width: 22,
+              height: 22,
+              flexShrink: 0,
+              color: 'var(--ink-2)',
+              background: 'var(--fill)',
+              border: 'none',
+              cursor: 'pointer',
+              fontSize: 14,
+              lineHeight: 1,
+            }}
+          >
+            ×
+          </button>
+        </div>
+      ) : null}
+
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        data-image-input
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          const f = e.target.files && e.target.files[0];
+          e.target.value = '';
+          if (f) attachImage(f);
+        }}
+      />
       <CurriculumPicker anchor={anchor} onChange={onAnchorChange} labelSize={18} triggerId={`${variant}-curriculum-trigger`} />
 
       <span aria-hidden="true" style={{ width: 1, height: 38, background: 'rgba(15,23,42,0.15)', flexShrink: 0 }} />
+
+      <button
+        type="button"
+        data-image-button
+        aria-label="上传图片"
+        title={imageBusy ? '正在处理图片…' : '上传题目图片（也支持 Ctrl+V 粘贴 / 拖拽）'}
+        onClick={() => fileRef.current?.click()}
+        className="lw-press flex shrink-0 items-center justify-center rounded-full transition-colors"
+        style={{
+          width: 44,
+          height: 44,
+          color: image ? 'var(--accent)' : 'var(--ink-2)',
+          background: image ? 'var(--accent-weak)' : 'transparent',
+          opacity: imageBusy ? 0.5 : 1,
+        }}
+      >
+        <IconImage size={24} />
+      </button>
 
       <input
         ref={inputRef}

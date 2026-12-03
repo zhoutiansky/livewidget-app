@@ -17,6 +17,7 @@ import { RailSlotProvider } from './lib/railSlot.jsx';
 import { loadAnchor, saveAnchor, toPayload, labelOf } from './lib/curriculum.js';
 import { useLibrary, upsertWidget, renameLibraryItem, removeLibraryItem, listLibrary } from './lib/storage.js';
 import { shouldKeepBase } from './lib/intent.js';
+import { DEFAULT_IMAGE_PROMPT } from './utils/imageCompress.js';
 import { generateWidget, offlineRoute } from './lib/deepseek.js';
 import { validateWidget } from '../skill/scripts/contract.mjs';
 import schema from '../skill/schema.json';
@@ -289,6 +290,8 @@ export default function App() {
     if (!silent) setToast(null);
   };
 
+  const [homeImage, setHomeImage] = React.useState(null);
+  const [dockImage, setDockImage] = React.useState(null);
   const [entrySource, setEntrySource] = React.useState('home');
   const [stageScale, setStageScale] = React.useState(1);
 
@@ -343,10 +346,12 @@ export default function App() {
   };
 
   /* ── 生成：首页与 Dock 共用一条链路（秒表 + 可中止 + 失败兜底） ── */
-  const runGenerate = async (text, from) => {
-    const prompt = (text || '').trim();
+  const runGenerate = async (text, from, image = null) => {
+    const shot = image || null;
+    // 只传图不写字：自动补全默认指令（前后端同一句话，API 直连也成立）
+    const prompt = (text || '').trim() || (shot ? DEFAULT_IMAGE_PROMPT : '');
     if (!prompt) {
-      notify('error', '先写一句教学需求');
+      notify('error', '先写一句教学需求，或上传一张题目图片');
       return;
     }
     if (gen.busy) return;
@@ -358,7 +363,13 @@ export default function App() {
 
     try {
       const base = from === 'home' ? null : shouldKeepBase(prompt, model) ? model : null;
-      const res = await generateWidget({ prompt, current: base, curriculumAnchor: toPayload(anchor), signal: ac.signal });
+      const res = await generateWidget({
+        prompt,
+        current: base,
+        curriculumAnchor: toPayload(anchor),
+        signal: ac.signal,
+        imageBase64: shot ? shot.dataUrl : null,
+      });
       const repaired = (res.repairs || []).length;
       const ok = applyModel(res.widget, repaired ? `已为你生成交互教具（自动修复 ${repaired} 处格式）` : '已为你生成交互教具');
       if (ok) {
@@ -374,6 +385,10 @@ export default function App() {
         setHomePrompt('');
       }
       if (ok && from === 'dock') setDockPrompt('');
+      if (ok) {
+        if (from === 'home') setHomeImage(null);
+        else setDockImage(null);
+      }
     } catch (e) {
       if (e.name === 'AbortError') {
         notify('error', '已取消本次生成');
@@ -520,7 +535,9 @@ export default function App() {
               onAnchorChange={changeAnchor}
               prompt={homePrompt}
               onPromptChange={setHomePrompt}
-              onSubmit={() => runGenerate(homePrompt, 'home')}
+              onSubmit={() => runGenerate(homePrompt, 'home', homeImage)}
+              image={homeImage}
+              onImageChange={setHomeImage}
               onCancel={cancelGenerate}
               busy={gen.busy && gen.from === 'home'}
               elapsed={gen.from === 'home' ? gen.elapsed : 0}
@@ -641,7 +658,10 @@ export default function App() {
                 backLabel={entrySource === 'library' ? '返回教具库' : entrySource === 'plaza' ? '返回广场' : '返回首页'}
                 prompt={dockPrompt}
                 onPromptChange={setDockPrompt}
-                onSubmit={() => runGenerate(dockPrompt, 'dock')}
+                onSubmit={() => runGenerate(dockPrompt, 'dock', dockImage)}
+                image={dockImage}
+                onImageChange={setDockImage}
+                image={dockImage}
                 onCancel={cancelGenerate}
                 busy={gen.busy && gen.from === 'dock'}
                 elapsed={gen.from === 'dock' ? gen.elapsed : 0}

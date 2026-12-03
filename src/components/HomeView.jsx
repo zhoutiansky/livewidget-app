@@ -32,6 +32,8 @@ export default function HomeView({
   onOpenPreset,
   onToast,
   theme = 'paper',
+  image = null,
+  onImageChange,
 }) {
   const byKey = Object.fromEntries(PRESETS.map((p) => [p.key, p]));
 
@@ -101,6 +103,8 @@ export default function HomeView({
             anchor={anchor}
             onAnchorChange={onAnchorChange}
             onToast={onToast}
+            image={image}
+            onImageChange={onImageChange}
             placeholder="输入想法，即刻生成教具"
           />
           <p

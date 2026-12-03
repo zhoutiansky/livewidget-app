@@ -163,3 +163,12 @@ export const IconStop = ({ size = 20, className, style }) => (
     <rect x="5" y="5" width="10" height="10" rx="2.4" fill="currentColor" />
   </svg>
 );
+
+/** 上传图片：极简相框 + 山形（与其余 24 号线稿图标同规格） */
+export const IconImage = (p) => (
+  <Svg {...p}>
+    <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
+    <circle cx="8.4" cy="9.6" r="1.5" />
+    <path d="M3.6 16.4L9 11.6L13.2 15.2L16.2 12.6L20.4 16.2" />
+  </Svg>
+);

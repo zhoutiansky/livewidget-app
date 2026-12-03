@@ -243,7 +243,7 @@ export function readSkill(skillDir) {
 
 /* ────────────────────────── DeepSeek ────────────────────────── */
 
-function buildMessages({ skill, schema, prompt, current, curriculumAnchor, feedback }) {
+function buildMessages({ skill, schema, prompt, current, curriculumAnchor, feedback, imageBase64 }) {
   const system = [
     skill,
     '',
@@ -270,9 +270,17 @@ function buildMessages({ skill, schema, prompt, current, curriculumAnchor, feedb
   if (feedback) {
     userLines.push('', '上一次输出未通过契约校验，错误如下，请只输出修正后的完整 JSON：', feedback);
   }
+  const userText = userLines.join('\n');
+  /* 有图时最后一条 user 消息改成标准多模态格式（文字在前、图片在后） */
+  const userContent = imageBase64
+    ? [
+        { type: 'text', text: userText },
+        { type: 'image_url', image_url: { url: imageBase64 } },
+      ]
+    : userText;
   return [
     { role: 'system', content: system },
-    { role: 'user', content: userLines.join('\n') },
+    { role: 'user', content: userContent },
   ];
 }
 
@@ -386,10 +394,21 @@ export function send(res, status, payload) {
   res.end(body);
 }
 
+/* 多模态请求会带 Base64 图片，默认放到 10MB（MAX_BODY_MB 可覆盖） */
+export const MAX_BODY_BYTES = Math.max(1, Number(process.env.MAX_BODY_MB) || 10) * 1024 * 1024;
+
 async function readBody(req) {
   if (req.body) return req.body; // Vercel 已解析
   const chunks = [];
-  for await (const c of req) chunks.push(c);
+  let size = 0;
+  for await (const c of req) {
+    size += c.length;
+    if (size > MAX_BODY_BYTES) {
+      chunks.length = 0;
+      return { __tooLarge: true, size };
+    }
+    chunks.push(c);
+  }
   const raw = Buffer.concat(chunks).toString('utf8');
   if (!raw) return {};
   try {
@@ -397,6 +416,17 @@ async function readBody(req) {
   } catch {
     return { __parseError: true };
   }
+}
+
+/** 校验并归一 imageBase64：只收 png/jpeg/webp 的 DataURL，超限视为非法（不阻断纯文本请求） */
+export function normalizeImage(v) {
+  if (typeof v !== 'string') return null;
+  const s = v.trim();
+  const m = /^data:image\/(png|jpe?g|webp);base64,([A-Za-z0-9+/=\s]+)$/.exec(s);
+  if (!m) return null;
+  // Base64 字符数 ≈ 二进制 × 4/3；上限 12M 字符（约 9MB 图片）
+  if (m[2].length > 12 * 1024 * 1024) return null;
+  return s;
 }
 
 /** 只接受 {grade, subject} 两个短字符串，其余字段一律丢弃（防止前端塞任意上下文进来） */
@@ -488,6 +518,7 @@ export function healthPayload({ env, root }) {
     features: {
       /* 前端 PromptBar 只读这一处：features.asr */
       asr: asrConfig(env).enabled,
+      vision: true,
       metrics: true,
       limits: true,
     },
@@ -753,14 +784,25 @@ export async function handleGenerate({ req, res, env, root }) {
   res.__lwCtx = { t0: Date.now(), ip, env, metrics: true };
 
   const body = await readBody(req);
+  if (body.__tooLarge) {
+    return send(res, 413, {
+      ok: false,
+      code: 'PAYLOAD_TOO_LARGE',
+      message: `图片太大了（请求体超过 ${Math.round(MAX_BODY_BYTES / 1024 / 1024)}MB），请换一张小一点的截图`,
+    });
+  }
   if (body.__parseError) return send(res, 400, { ok: false, code: 'BAD_JSON', message: '请求体不是合法 JSON' });
 
-  const prompt = String(body.prompt || '').trim();
-  if (!prompt) return send(res, 400, { ok: false, code: 'EMPTY_PROMPT', message: '请先写一句教学需求' });
+  const imageBase64 = normalizeImage(body.imageBase64);
+  const typed = String(body.prompt || '').trim();
+  // 只传图不写字：服务端补默认指令（前端也有同一句，保证 API 直连同样可用）
+  const prompt = typed || (imageBase64 ? '请识别图片中的题目，并生成适合大屏课堂讲解的交互式教学教具' : '');
+  if (!prompt) return send(res, 400, { ok: false, code: 'EMPTY_PROMPT', message: '请先写一句教学需求，或上传一张题目图片' });
 
   /* 边界引导：明显不属于"可以被老师搬进教室讲解"的输入，直接温和拒绝，
      不做无谓的模型重试（重试只会把错误拖成 30 秒后的一句生硬提示） */
-  const boundary = classifyOutOfScope(prompt);
+  // 带图时不套用文本越界规则：图片内容本身就是要教化的题目
+  const boundary = imageBase64 ? null : classifyOutOfScope(prompt);
   if (boundary) {
     return send(res, 422, {
       ok: false,
@@ -768,6 +810,10 @@ export async function handleGenerate({ req, res, env, root }) {
       message: boundary,
     });
   }
+
+  /* 带图时允许用一个视觉模型（环境变量 DEEPSEEK_VISION_MODEL），不影响纯文本链路 */
+  const modelForRequest = imageBase64 ? String(env.DEEPSEEK_VISION_MODEL || cfg.model) : cfg.model;
+  cfg.model = modelForRequest;
 
   if (!cfg.apiKey) {
     return send(res, 400, {
@@ -836,6 +882,7 @@ export async function handleGenerate({ req, res, env, root }) {
           current: body.current,
           curriculumAnchor: normAnchor(body.curriculumAnchor),
           feedback,
+          imageBase64,
         }),
       });
 

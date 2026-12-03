@@ -1,7 +1,7 @@
 {
   "name": "livewidget-sandbox",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "main": "electron/main.cjs",
   "author": "LiveWidget",
@@ -33,7 +33,8 @@
     "qa:final": "node scripts/p10-shots.mjs",
     "qa:round10": "node scripts/p14-shots.mjs",
     "verify:clean": "node scripts/verify-clean-room.mjs",
-    "qa:release": "node scripts/qa-regression.mjs && node scripts/verify-clean-room.mjs"
+    "qa:release": "node scripts/qa-regression.mjs && node scripts/verify-clean-room.mjs",
+    "test:vision": "node scripts/test-vision.mjs"
   },
   "dependencies": {
     "react": "18.3.1",

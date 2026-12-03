@@ -21,11 +21,11 @@ export function offlineRoute(prompt) {
 /**
  * @returns {Promise<{widget:object, repairs:string[], attempts:object[], model:string}>}
  */
-export async function generateWidget({ prompt, current, curriculumAnchor, signal }) {
+export async function generateWidget({ prompt, current, curriculumAnchor, signal, imageBase64 = null }) {
   const res = await fetch(apiUrl('/api/generate'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ prompt, current, curriculumAnchor }),
+    body: JSON.stringify(imageBase64 ? { prompt, current, curriculumAnchor, imageBase64 } : { prompt, current, curriculumAnchor }),
     signal,
   });
 

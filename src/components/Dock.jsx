@@ -120,6 +120,8 @@ function AnnotationBar({ penColor, onPen, onUndo, onClear, onDone }) {
 export default function Dock({
   onBack,
   backLabel = '返回首页',
+  image = null,
+  onImageChange,
   prompt,
   onPromptChange,
   onSubmit,
@@ -205,6 +207,8 @@ export default function Dock({
           anchor={anchor}
           onAnchorChange={onAnchorChange}
           onToast={onToast}
+          image={image}
+          onImageChange={onImageChange}
           placeholder="输入想法来微调或重新生成教具"
         />
 

@@ -11,6 +11,17 @@ npm run dev          # http://127.0.0.1:5180
 
 > 本机 npm 出网正常，但**子进程创建被运行环境限制**（`spawn EPERM`），因此 `npm install` 需要加 `--ignore-scripts`；`esbuild.exe` 在启动 dev server 时会被拉起，若在受限 shell 内运行需放开进程权限。
 
+## 多模态识图（v1.2）
+
+| 环节 | 实现 |
+| --- | --- |
+| 录入 | 输入条左侧上传按钮 / `Ctrl+V` 粘贴截图 / 拖拽图片到输入条；只收 `image/*` |
+| 压缩 | `src/utils/imageCompress.js`：Canvas 等比缩放，长边 ≤1280px，JPEG 0.8；原图 >15MB 直接提示 |
+| 预览 | 输入条上方紧凑胶囊（缩略图 + 尺寸 + ×），不改变输入条高度；浅色/黑板双主题 |
+| 发送 | 「图片 + 指令」或「只传图」（自动补默认指令）；成功后自动清空 |
+| 后端 | `POST /api/generate` 可选 `imageBase64`；请求体上限 10MB（`MAX_BODY_MB`）；有图时最后一条 user 消息为 `[{type:text},{type:image_url}]`；可配 `DEEPSEEK_VISION_MODEL` |
+| 校验 | 只接受 png/jpeg/webp 的 DataURL，非法值降级为纯文本；`npm run test:vision` 覆盖 6 种请求形态 |
+
 ## Windows 桌面端（Phase 3.1）
 
 Electron 客户端与 Web 共用同一套前端，构建时显式注入线上生产接口，包内不含 `.env` 或任何服务端密钥。
