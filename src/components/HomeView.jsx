@@ -36,9 +36,15 @@ export default function HomeView({
   const byKey = Object.fromEntries(PRESETS.map((p) => [p.key, p]));
 
   return (
-    <div className="flex h-full flex-col" style={{ paddingInline: 'clamp(32px, 4vw, 64px)' }}>
+    <div
+      className="flex h-full flex-col"
+      style={{ paddingInline: 'clamp(32px, 4vw, 64px)', paddingTop: 32, overflowY: 'auto' }}
+    >
       {/* 不再限制最大宽度：随视口完整伸展，只保留固定左右安全边距 */}
-      <div className="flex w-full flex-col" style={{ margin: 'auto 0' }}>
+      <div
+        className="flex w-full flex-col"
+        style={{ marginTop: 'auto', marginBottom: 'clamp(40px, 6vh, 72px)' }}
+      >
         <div className="flex flex-col items-start" style={{ gap: 24 }}>
           <span
             className="flex items-center gap-2"
@@ -83,7 +89,7 @@ export default function HomeView({
           })}
         </div>
 
-        <div style={{ marginTop: 'clamp(24px, 3.6vh, 52px)', paddingBottom: 'clamp(12px, 2vh, 24px)' }}>
+        <div style={{ marginTop: 'clamp(24px, 3.6vh, 52px)' }}>
           <PromptBar
             variant="home"
             value={prompt}

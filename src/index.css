@@ -415,6 +415,23 @@ svg, .lw-node, .lw-node:focus, .lw-node:focus:not(:focus-visible) {
 .lw-hscroll::-webkit-scrollbar { display: none; }
 .lw-scroll { scrollbar-width: thin; }
 .lw-scroll::-webkit-scrollbar { width: 6px; }
+/* 教具库 / 广场：按视口宽度稳定列数（全部 1fr 均分，字号与 gap 固定） */
+.lw-fluid-grid {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (min-width: 1440px) {
+  .lw-fluid-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1920px) {
+  .lw-fluid-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
 .lw-scroll::-webkit-scrollbar-thumb { background: var(--track); border-radius: 999px; }
 
 /* 激活轨道上的极轻流动光效 */

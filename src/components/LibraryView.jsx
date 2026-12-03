@@ -94,9 +94,8 @@ export default function LibraryView({ items, onOpen, onRename, onDelete, onGoHom
   const loading = items === null;
 
   return (
-    <div className="flex h-full flex-col" style={{ paddingInline: 'clamp(48px, 6vw, 140px)' }}>
-      <div className="mx-auto flex h-full w-full flex-col" style={{ maxWidth: 1680 }}>
-      <div style={{ paddingTop: 'clamp(28px, 6vh, 72px)' }}>
+    <div className="flex h-full flex-col">
+      <div style={{ paddingTop: 'clamp(28px, 6vh, 72px)', paddingInline: 'clamp(32px, 4vw, 64px)' }}>
         <h1 style={{ margin: 0, fontSize: 32, fontWeight: 700, lineHeight: 1.35, color: 'var(--ink)' }}>
           我的教具库
           <span style={{ marginLeft: 12, fontSize: 16, fontWeight: 500, color: 'var(--ink-3)' }} data-library-count>
@@ -128,10 +127,17 @@ export default function LibraryView({ items, onOpen, onRename, onDelete, onGoHom
       {list.length > 0 && (
         <div
           className="lw-thin overflow-y-auto"
-          style={{ flex: 1, minHeight: 0, marginTop: 28, paddingBottom: 32, paddingInline: 4 }}
+          style={{
+            flex: 1,
+            minHeight: 0,
+            marginTop: 12,
+            /* 横向安全边距放在滚动容器本身：卡片阴影（含 hover 抬升）不会被裁切 */
+            paddingInline: 'clamp(32px, 4vw, 64px)',
+            paddingBlock: '20px 24px',
+          }}
           data-library-scroll
         >
-          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 24 }}>
+          <div className="lw-fluid-grid">
             {list.map((it) => (
               <WidgetCard
                 key={it.id}
@@ -222,7 +228,6 @@ export default function LibraryView({ items, onOpen, onRename, onDelete, onGoHom
           </button>
         </div>
       </Dialog>
-      </div>
     </div>
   );
 }

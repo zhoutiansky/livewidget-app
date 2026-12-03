@@ -1158,6 +1158,66 @@ assert(plazaBack === 'plaza', '[对抗14] 点「返回广场」回到广场', pl
 await setViewport(1920, 1080);
 await goto(page, BASE, 800);
 
+/* ══════════ 22. 对抗门禁：2K 大屏安全区 + 底部基线对齐 + 卡片阴影缓冲 ══════════ */
+await goto(page, BASE, 1000);
+await setViewport(2560, 1440);
+await sleep(420);
+const safe = await J(`(() => {
+  const vh = window.innerHeight;
+  const toggle = document.querySelector('[data-theme-toggle]').getBoundingClientRect();
+  const hint = document.querySelector('[data-home-hint]').getBoundingClientRect();
+  return JSON.stringify({
+    vh,
+    toggleBottomGap: Math.round(vh - toggle.bottom),
+    hintBottomGap: Math.round(vh - hint.bottom),
+    alignDelta: Math.round(Math.abs(hint.bottom - toggle.bottom)),
+  });
+})()`);
+assert(safe.vh === 1440, '[对抗15] 2560×1440 视口生效', safe.vh);
+assert(safe.toggleBottomGap >= 40 && safe.toggleBottomGap <= 80, '[对抗15] 侧栏主题条距底 40–80px（触控安全区）', safe.toggleBottomGap);
+assert(safe.hintBottomGap >= 40 && safe.hintBottomGap <= 80, '[对抗15] 首页提示语距底 40–80px', safe.hintBottomGap);
+assert(safe.alignDelta <= 8, '[对抗15] 提示语与侧栏主题条底部基线对齐（≤8px）', safe.alignDelta);
+
+for (const [nav, attr, itemAttr] of [
+  ['library', 'data-library-scroll', 'data-library-item'],
+  ['plaza', 'data-plaza-scroll', 'data-plaza-item'],
+]) {
+  await goto(page, BASE, 900);
+  await setViewport(2560, 1440);
+  await sleep(320);
+  await clickAt(`[data-nav="${nav}"]`);
+  await sleep(900);
+  const geo = await J(`(() => {
+    const sc = document.querySelector('[${attr}]');
+    const sb = document.querySelector('[data-sidebar]').getBoundingClientRect();
+    if (!sc) return 'null';
+    const grid = sc.querySelector('.lw-fluid-grid');
+    if (!grid) return 'null';
+    const g = grid.getBoundingClientRect();
+    const s = sc.getBoundingClientRect();
+    const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+    return JSON.stringify({
+      innerW: window.innerWidth,
+      cols,
+      gapSidebar: Math.round(g.left - sb.right),
+      gapRight: Math.round(window.innerWidth - g.right),
+      shadowBufL: Math.round(g.left - s.left),
+      shadowBufT: Math.round(g.top - s.top),
+      xOverflow: sc.scrollWidth > sc.clientWidth + 1,
+    });
+  })()`);
+  assert(geo !== null, `[对抗15] ${nav} 网格存在`);
+  assert(geo && geo.gapSidebar >= 32 && geo.gapSidebar <= 68, `[对抗15] ${nav} 网格左距侧栏 32–68px`, geo && geo.gapSidebar);
+  assert(geo && geo.gapRight >= 32 && geo.gapRight <= 68, `[对抗15] ${nav} 网格右距视口 32–68px`, geo && geo.gapRight);
+  assert(geo && geo.shadowBufL >= 20, `[对抗15] ${nav} 滚动容器左侧留足阴影缓冲（≥20px）`, geo && geo.shadowBufL);
+  assert(geo && geo.shadowBufT >= 16 && geo.shadowBufT <= 24, `[对抗15] ${nav} 网格顶部阴影安全区 16–24px`, geo && geo.shadowBufT);
+  assert(geo && geo.cols === 5, `[对抗15] ${nav} 2560 下 5 列流体分栏`, geo && geo.cols);
+  assert(geo && !geo.xOverflow, `[对抗15] ${nav} 无横向溢出`, geo && geo.xOverflow);
+}
+
+await setViewport(1920, 1080);
+await goto(page, BASE, 800);
+
 /* ══════════ 7. 全局溢出与日志 ══════════ */
 const sc = await globalScroll();
 assert(sc.sh === 1080, '页面无纵向溢出（scrollHeight = 1080）', sc);

@@ -25,7 +25,8 @@ export default function Sidebar({ view, onNavigate, theme, onTheme, libraryCount
         background: 'var(--surface)',
         display: 'flex',
         flexDirection: 'column',
-        padding: '32px 16px 20px',
+        /* 大屏底部安全区：避开白板笔槽 / 边框防误触 / 系统 Dock */
+        padding: 'clamp(28px, 3.5vh, 44px) 16px clamp(40px, 6vh, 72px)',
         borderRight: '1px solid var(--hairline)',
         overflow: 'hidden',
       }}
