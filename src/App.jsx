@@ -568,8 +568,9 @@ export default function App() {
               paddingTop: 20,
             }}
           >
-            {/* 顶部信息栏：与主舞台同宽对齐，副标题过长省略不换行 */}
-            <header className="flex items-center" style={{ gap: 20, minWidth: 0, paddingInline: 4 }}>
+            {/* 顶部信息栏：与主画板同一水平轨道（同宽、同中线），左右边缘像素级对齐 */}
+            <div style={{ width: Math.max(0, Math.round(1584 * stageScale)), maxWidth: '100%', margin: '0 auto', minWidth: 0 }}>
+            <header className="flex items-center" style={{ gap: 20, minWidth: 0 }}>
               <span style={{ fontSize: 18, lineHeight: 1.5, color: 'var(--accent)', whiteSpace: 'nowrap', flexShrink: 0 }}>
                 {model.meta.subject}
                 {model.meta.grade ? `·${model.meta.grade}` : ''}
@@ -607,6 +608,7 @@ export default function App() {
                 {model.caption.text}
               </p>
             </header>
+            </div>
 
             {/* 主舞台：等比例适配容器（内部 1584×stageH 设计稿始终完整可见） */}
             <div style={{ flex: 1, minHeight: 0, marginTop: 14, display: 'flex', minWidth: 0 }}>
@@ -624,7 +626,7 @@ export default function App() {
                 {hasControls && (
                   <div
                     className="flex items-center"
-                    style={{ width: 1584, height: 95, flex: 'none', borderTop: '1px solid var(--hairline)', paddingTop: 8 }}
+                    style={{ width: 1584, height: 95, flex: 'none', borderTop: 'none', paddingTop: 8 }}
                   >
                     <meta.Controls model={model} state={stageState} setState={setStageState} />
                   </div>

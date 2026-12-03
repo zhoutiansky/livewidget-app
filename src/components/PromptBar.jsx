@@ -95,11 +95,11 @@ export default function PromptBar({
       className="lw-dock-input flex items-center"
       data-prompt-bar={variant}
       style={{
-        flexShrink: home ? 0 : 1,
-        /* 流式：跟随外层容器宽度（首页共享容器 / 教具页底部 Dock），不再写死 1440 / 1016 */
-        width: '100%',
+        /* 首页：跟随共享容器；教具底栏：flex:1 1 auto 真实填满中间全部空间 */
+        flex: home ? '0 0 auto' : '1 1 auto',
+        width: home ? '100%' : 'auto',
         minWidth: 0,
-        maxWidth: home ? 'none' : 1016,
+        maxWidth: 'none',
         height: home ? 72 : 74,
         padding: '8px 24px',
         gap: 16,

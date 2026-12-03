@@ -170,7 +170,7 @@ export default function Dock({
         }}
         data-dock-row
       >
-        <div className="lw-dock-btn flex shrink-0 items-center" style={{ height: 74, padding: '18px clamp(14px, 1.2vw, 24px)' }}>
+        <div className="lw-dock-btn flex shrink-0 items-center" style={{ height: 74, padding: '18px 0' }}>
           <CapButton icon={<IconArrowLeft size={24} />} label={backLabel} onClick={onBack} ariaLabel={backLabel} testId="dock-back" />
         </div>
 
@@ -188,7 +188,7 @@ export default function Dock({
           placeholder="输入想法来微调或重新生成教具"
         />
 
-        <div className="lw-dock-btn flex shrink-0 items-center" style={{ height: 74, padding: '18px clamp(12px, 1vw, 24px)', gap: 'clamp(12px, 1.2vw, 28px)' }}>
+        <div className="lw-dock-btn flex shrink-0 items-center" style={{ height: 74, padding: '18px 0', gap: 'clamp(12px, 1.2vw, 28px)' }}>
           <CapButton icon={<IconPencil size={24} />} label="批注" onClick={onAnnotate} active={annotating} ariaLabel="批注" testId="dock-annotate" />
           <Divider />
           <CapButton icon={<IconUndo size={24} />} label="刷新" onClick={onReset} ariaLabel="重置教具状态" testId="dock-reset" />

@@ -1218,6 +1218,51 @@ for (const [nav, attr, itemAttr] of [
 await setViewport(1920, 1080);
 await goto(page, BASE, 800);
 
+/* ══════════ 23. 对抗门禁：教具页四层同一水平轨道（2560×1440） ══════════ */
+await goto(page, `${BASE}?preset=sushi`, 1200);
+await setViewport(2560, 1440);
+await sleep(460);
+const track = await J(`(() => {
+  const card = document.querySelector('[data-stage-card]').getBoundingClientRect();
+  const head = document.querySelector('[data-view=teach] header');
+  const subj = head && head.querySelector('span');
+  const sub = head && head.querySelector('p');
+  const back = document.querySelector('[data-testid=dock-back]');
+  const pipBtn = document.querySelector('[data-testid=dock-pip]');
+  const tools = pipBtn && pipBtn.closest('.lw-dock-btn');
+  const row = document.querySelector('[data-dock-row]');
+  const prompt = document.querySelector('[data-prompt-bar=dock]');
+  const controls = document.querySelector('[data-stage-card] + div');
+  if (!subj || !sub || !back || !tools || !row || !prompt) return 'null';
+  const r = (el) => el.getBoundingClientRect();
+  return JSON.stringify({
+    card: [Math.round(card.left), Math.round(card.right)],
+    dSubj: +Math.abs(r(subj).left - card.left).toFixed(2),
+    dSub: +Math.abs(r(sub).right - card.right).toFixed(2),
+    dBack: +Math.abs(r(back).left - card.left).toFixed(2),
+    dTools: +Math.abs(r(tools).right - card.right).toFixed(2),
+    dRowL: +Math.abs(r(row).left - card.left).toFixed(2),
+    dRowR: +Math.abs(r(row).right - card.right).toFixed(2),
+    promptW: Math.round(r(prompt).width),
+    rowW: Math.round(r(row).width),
+    promptShare: +(r(prompt).width / r(row).width).toFixed(3),
+    divider: controls ? getComputedStyle(controls).borderTopWidth : null,
+    bottomGap: Math.round(window.innerHeight - r(row).bottom),
+  });
+})()`);
+assert(track !== null, '[对抗16] 教具页关键元素齐全');
+assert(track && track.dSubj <= 2, '[对抗16] 顶部左标题与画板左边缘对齐（≤2px）', track && track.dSubj);
+assert(track && track.dSub <= 2, '[对抗16] 顶部右副标题与画板右边缘对齐（≤2px）', track && track.dSub);
+assert(track && track.dBack <= 2, '[对抗16] 底部返回按钮与画板左边缘对齐（≤2px）', track && track.dBack);
+assert(track && track.dTools <= 2, '[对抗16] 底部最右工具条与画板右边缘对齐（≤2px）', track && track.dTools);
+assert(track && track.dRowL <= 2 && track.dRowR <= 2, '[对抗16] 操作坞整体与画板同宽（≤2px）', track && { l: track.dRowL, r: track.dRowR });
+assert(track && track.promptShare >= 0.5, '[对抗16] PromptBar 真实填满中间空间（≥50% 行宽）', track && track.promptShare);
+assert(track && track.divider === '0px', '[对抗16] 画板与控件区之间无水平分割线', track && track.divider);
+assert(track && track.bottomGap >= 8, '[对抗16] 操作坞贴底安全间距（≥8px）', track && track.bottomGap);
+
+await setViewport(1920, 1080);
+await goto(page, BASE, 800);
+
 /* ══════════ 7. 全局溢出与日志 ══════════ */
 const sc = await globalScroll();
 assert(sc.sh === 1080, '页面无纵向溢出（scrollHeight = 1080）', sc);
