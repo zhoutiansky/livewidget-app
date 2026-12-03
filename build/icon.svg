@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7C84F5" />
+      <stop offset="0.52" stop-color="#5F68E1" />
+      <stop offset="1" stop-color="#434BBE" />
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.20" />
+      <stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0.02" />
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <!-- 品牌靛蓝圆角底板 -->
+  <rect x="56" y="56" width="912" height="912" rx="214" fill="url(#bg)" />
+  <rect x="56" y="56" width="912" height="912" rx="214" fill="url(#sheen)" />
+  <rect x="57.5" y="57.5" width="909" height="909" rx="212.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="3" />
+
+  <!-- 品牌 Logo（几何与 public/figma/logo.svg 一致，尺寸放大到 26×） -->
+  <g transform="translate(91.84 96) scale(26)">
+    <path d="M7.04 4.48V18.56C7.04 23.5085 11.0515 27.52 16 27.52C20.9485 27.52 24.96 23.5085 24.96 18.56V17.92"
+          fill="none" stroke="#FBF7EF" stroke-width="5.12" stroke-linecap="round" />
+    <circle cx="24.96" cy="9.28" r="2.88" fill="#A9D6BF" />
+    <circle cx="25.72" cy="8.52" r="0.78" fill="#FFFFFF" fill-opacity="0.55" />
+  </g>
+</svg>

@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## Phase 3.1 · Windows 桌面端（2026-12-03）
+
+在 v1.0.0 Web 正式版基础上封装 Electron 客户端，前端零改动、接口直连线上生产服务。
+
+### 桌面端
+
+- **双安装包**：`electron-builder` 产出 NSIS 安装向导（`oneClick: false`，可自定义目录、创建桌面快捷方式）与 portable 免安装版，输出到 `release/`（不入仓）
+- **生产接口**：`vite build --mode desktop` 显式注入 `VITE_API_BASE_URL=https://157826.xyz`，包内无 `.env` 与服务端密钥；`base: './'` 保证本地加载不白屏，Web / Docker 构建保持 `/`
+- **大屏体验**：1440×900（最小 1280×720）、F11 全屏、隐藏英文菜单栏、窗口标题固定
+- **权限与外链**：自动放行麦克风（`setPermissionRequestHandler`），站外链接交给系统默认浏览器
+- **安全来源**：生产加载使用 `app://.` 自定义标准协议（IndexedDB 可持久化、安全上下文），异常时回退 `file://`
+- **品牌图标**：基于 Logo 生成含 256×256 的多尺寸 `.ico`，用于 exe、任务栏与快捷方式
+
 ## v1.0.0 · 灵境教具台 Web 正式版（2026-12-03）
 
 首个正式版。6 大渲染引擎 + 云端 ASR + 全分辨率自适应 + 344 项回归门禁。

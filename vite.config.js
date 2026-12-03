@@ -35,7 +35,13 @@ function livewidgetApi() {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  /**
+   * Electron 加载本地 dist/index.html 时使用相对路径 './'：
+   * 避免 /assets/* 落到错误根路径导致 404 / 白屏（自定义协议与 file:// 回退均适用）。
+   * Web 与 Docker 构建（默认 mode）保持 '/'，行为完全不变。
+   */
+  base: mode === 'desktop' ? './' : '/',
   plugins: [react(), livewidgetApi()],
   server: {
     host: '127.0.0.1',
@@ -47,8 +53,19 @@ export default defineConfig({
     },
     watch: {
       // 证据截图与 node_modules 不参与 HMR 监听（写入 PNG 会让 watcher 抛 EBUSY）
-      ignored: ['**/docs/**', '**/node_modules/**', '**/.shots/**', '**/dist/**'],
+      // Windows 编辑器/打包工具的原子写临时文件（*.tmp、*~RF*.tmp）会触发 EBUSY，必须忽略
+      ignored: [
+        '**/docs/**',
+        '**/node_modules/**',
+        '**/.shots/**',
+        '**/dist/**',
+        '**/release/**',
+        '**/*.tmp',
+        '**/*.TMP',
+        '**/*~RF*',
+        '**/*.log',
+      ],
     },
   },
   build: { outDir: 'dist', sourcemap: false },
-});
+}));

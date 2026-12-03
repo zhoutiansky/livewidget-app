@@ -11,6 +11,30 @@ npm run dev          # http://127.0.0.1:5180
 
 > 本机 npm 出网正常，但**子进程创建被运行环境限制**（`spawn EPERM`），因此 `npm install` 需要加 `--ignore-scripts`；`esbuild.exe` 在启动 dev server 时会被拉起，若在受限 shell 内运行需放开进程权限。
 
+## Windows 桌面端（Phase 3.1）
+
+Electron 客户端与 Web 共用同一套前端，构建时显式注入线上生产接口，包内不含 `.env` 或任何服务端密钥。
+
+```bash
+npm install
+npm run build:win    # 桌面端前端（base: './' + 生产 API）→ NSIS 安装版 + portable
+```
+
+产物（`release/` 已加入 `.gitignore`，`.exe` 不入仓）：
+
+| 文件 | 说明 |
+| --- | --- |
+| `release/LiveWidget-Setup-1.0.0.exe` | NSIS 安装向导：`oneClick: false`，可自定义安装目录，创建桌面 / 开始菜单快捷方式 |
+| `release/LiveWidget-Portable-1.0.0.exe` | 免安装便携版，双击即用 |
+
+约定：
+
+- `VITE_API_BASE_URL=https://157826.xyz` 在 `scripts/build-desktop.mjs` 中显式注入，AI 生成 / 微调 / ASR 全部直连生产服务；
+- `vite build --mode desktop` 使用 `base: './'`；生产环境以 `app://.` 自定义标准协议加载本地 `dist`（安全上下文、IndexedDB 可用），异常时回退 `file://`；Web / Docker 构建仍为 `/`；
+- 主进程 `electron/main.cjs`：`1440×900`（最小 `1280×720`）、`F11` 全屏、麦克风权限放行、外链走系统浏览器、单实例锁。
+
+> 若仓库路径含中文等非 ASCII 字符，electron-builder 内置的 makensis 可能无法写出安装包；可先用 `subst` 映射一个 ASCII 盘符，并把 `TEMP/TMP` 指到项目内临时目录后再构建。
+
 ## 版式（Figma 01 / 02 / 03 还原）
 
 ### 首页（`/`）
