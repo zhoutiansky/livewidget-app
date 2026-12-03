@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import Sidebar from './components/Sidebar.jsx';
 import HomeView from './components/HomeView.jsx';
 import LibraryView from './components/LibraryView.jsx';
@@ -144,6 +145,62 @@ export default function App() {
   const [toast, setToast] = React.useState(null);
   const [questionOpen, setQuestionOpen] = React.useState(false);
   const [pip, setPip] = React.useState(false);
+  /* Document Picture-in-Picture：系统级跨应用置顶小窗（不支持时回退到页内小窗） */
+  const [pipWin, setPipWin] = React.useState(null);
+  const pipDocSupported = typeof window !== 'undefined' && 'documentPictureInPicture' in window;
+
+  const closePip = React.useCallback(() => {
+    if (pipWin && !pipWin.closed) {
+      try {
+        pipWin.close();
+      } catch {
+        /* ignore */
+      }
+    }
+    setPipWin(null);
+    setPip(false);
+  }, [pipWin]);
+
+  const togglePip = React.useCallback(async () => {
+    if (pipWin) {
+      closePip();
+      return;
+    }
+    if (!pipDocSupported) {
+      setPip((v) => !v);
+      return;
+    }
+    try {
+      const w = await window.documentPictureInPicture.requestWindow({ width: 480, height: 320 });
+      // 部分实现会忽略 requestWindow 的尺寸，再显式兜一次
+      try {
+        w.resizeTo(480, 320);
+      } catch {
+        /* ignore */
+      }
+      // 复制样式表，保证 Tailwind 与主题变量在小窗里同样生效
+      [...document.querySelectorAll('style, link[rel="stylesheet"]')].forEach((node) => {
+        w.document.head.appendChild(node.cloneNode(true));
+      });
+      const rootEl = document.documentElement;
+      w.document.documentElement.setAttribute('data-theme', rootEl.getAttribute('data-theme') || 'paper');
+      const accent = rootEl.getAttribute('data-accent');
+      if (accent) w.document.documentElement.setAttribute('data-accent', accent);
+      w.document.body.style.margin = '0';
+      w.document.body.style.background = 'var(--canvas)';
+      w.document.body.style.overflow = 'hidden';
+      // 用户在小窗里点系统关闭 → 平滑回到主页面（教具状态仍在 React state 里）
+      w.addEventListener('pagehide', () => {
+        setPipWin(null);
+        setPip(false);
+      });
+      setPipWin(w);
+      setPip(false);
+    } catch {
+      // 权限被拒 / 浏览器实现差异 → 退回页内小窗
+      setPip((v) => !v);
+    }
+  }, [pipWin, pipDocSupported, closePip]);
 
   const library = useLibrary();
   const [cover] = React.useState(boot.cover);
@@ -433,9 +490,11 @@ export default function App() {
   /* 小窗：Web 端先做页内画中画；同时把标准入口暴露给后续 Electron 置顶窗 */
   React.useEffect(() => {
     window.__LW_PIP__ = {
-      open: () => setPip(true),
-      close: () => setPip(false),
-      toggle: () => setPip((v) => !v),
+      open: () => {
+        if (!pip && !pipWin) togglePip();
+      },
+      close: () => closePip(),
+      toggle: () => togglePip(),
       isOpen: () => pip,
       /* Phase 3：Electron / Android 系统级置顶窗的挂载点。
          Web 端先暴露同一套接口，宿主就绪后只需注册实现，不改调用方。 */
@@ -675,8 +734,8 @@ export default function App() {
                 onUndo={() => annotationRef.current?.undo()}
                 onClear={() => annotationRef.current?.clear()}
                 onReset={reset}
-                onPip={() => setPip((v) => !v)}
-                pip={pip}
+                onPip={togglePip}
+                pip={pip || !!pipWin}
               />
             </div>
             </div>
@@ -706,7 +765,7 @@ export default function App() {
             >
               <div className="flex items-center justify-between" style={{ height: 44, padding: '0 16px', borderBottom: '1px solid var(--hairline)' }}>
                 <span style={{ fontSize: 14, color: 'var(--ink-2)' }}>小窗预览 · {model.meta.title}</span>
-                <button type="button" onClick={() => setPip(false)} aria-label="关闭小窗" style={{ fontSize: 14, color: 'var(--ink-3)' }}>
+                <button type="button" onClick={closePip} aria-label="关闭小窗" style={{ fontSize: 14, color: 'var(--ink-3)' }}>
                   关闭
                 </button>
               </div>
@@ -733,6 +792,25 @@ export default function App() {
           );
         })()}
 
+        {/* 系统级置顶小窗（Document PiP）：同一个 React 状态渲染到独立窗口，关闭后自动回到主页面 */}
+        {pipWin
+          ? createPortal(
+              <div data-pip-doc style={{ position: 'fixed', inset: 0, background: 'var(--canvas)', overflow: 'hidden' }}>
+                <div style={{ position: 'absolute', inset: 0, display: 'flex' }}>
+                  <StageFit designW={1584} designH={stageH} onScale={() => {}}>
+                    <section
+                      className="card overflow-hidden"
+                      style={{ width: 1584, height: stageH, position: 'relative', flex: 'none' }}
+                      data-pip-card
+                    >
+                      <meta.Stage model={model} state={stageState} setState={setStageState} />
+                    </section>
+                  </StageFit>
+                </div>
+              </div>,
+              pipWin.document.body,
+            )
+          : null}
 
         {sheet && (
           <Sheet

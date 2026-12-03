@@ -35,6 +35,8 @@ export default function PromptBar({
   const home = variant === 'home';
   const [dragOver, setDragOver] = React.useState(false);
   const [imageBusy, setImageBusy] = React.useState(false);
+  const [cardOpen, setCardOpen] = React.useState(false);
+  const cardRef = React.useRef(null);
 
   /** 收图 → 压缩 → 回传；任何失败都给居中 Toast，绝不静默 */
   const attachImage = React.useCallback(
@@ -48,6 +50,7 @@ export default function PromptBar({
       try {
         const shot = await compressImage(file);
         onImageChange?.(shot);
+        setCardOpen(true);
         onToast?.({ kind: 'ok', text: `已添加图片 ${shot.width}×${shot.height}` });
       } catch (e) {
         onToast?.({ kind: 'error', text: e.message || '图片处理失败' });
@@ -57,6 +60,24 @@ export default function PromptBar({
     },
     [onImageChange, onToast],
   );
+
+  /* 图片被外部清空（发送成功 / 删除）→ 卡片收起 */
+  React.useEffect(() => {
+    if (!image) setCardOpen(false);
+  }, [image]);
+
+  /* 点卡片外部收起（图标按钮自己处理 toggle，避免立刻又打开） */
+  React.useEffect(() => {
+    if (!cardOpen) return undefined;
+    const onDown = (e) => {
+      const t = e.target;
+      if (cardRef.current && cardRef.current.contains(t)) return;
+      if (t && t.closest && t.closest('[data-image-button]')) return;
+      setCardOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, [cardOpen]);
 
   /* 主区域粘贴：剪贴板里有图片就直接挂载（不影响文本粘贴） */
   React.useEffect(() => {
@@ -161,53 +182,88 @@ export default function PromptBar({
         gap: 16,
       }}
     >
-      {/* 已挂载图片：输入框上方的紧凑缩略图（不改变输入条高度，避免破坏底栏对齐） */}
-      {image ? (
+      {/* 悬浮卡片：空态提示粘贴/拖拽；预览态铺满缩略图（浮层定位，不改变输入条高度） */}
+      {cardOpen ? (
         <div
-          data-image-preview
-          className="lw-pop flex items-center gap-2"
+          ref={cardRef}
+          data-image-card
+          data-image-preview={image ? 'true' : 'false'}
+          className="lw-pop"
           style={{
             position: 'absolute',
-            left: 24,
-            bottom: 'calc(100% + 8px)',
-            padding: 6,
-            borderRadius: 12,
+            left: 0,
+            bottom: 'calc(100% + 10px)',
+            width: 300,
+            padding: 10,
+            borderRadius: 16,
             background: 'var(--surface)',
             border: '1px solid var(--hairline)',
-            boxShadow: 'var(--shadow-card)',
-            zIndex: 5,
+            boxShadow: 'var(--shadow-float)',
+            zIndex: 6,
           }}
         >
-          <img
-            src={image.dataUrl}
-            alt="待识别图片"
-            data-image-thumb
-            style={{ width: 56, height: 42, objectFit: 'cover', borderRadius: 8, display: 'block' }}
-          />
-          <span style={{ fontSize: 12, lineHeight: 1.4, color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>
-            {image.width}×{image.height}
-          </span>
-          <button
-            type="button"
-            data-image-remove
-            aria-label="移除图片"
-            title="移除图片"
-            onClick={() => onImageChange?.(null)}
-            className="lw-press flex items-center justify-center rounded-full"
-            style={{
-              width: 22,
-              height: 22,
-              flexShrink: 0,
-              color: 'var(--ink-2)',
-              background: 'var(--fill)',
-              border: 'none',
-              cursor: 'pointer',
-              fontSize: 14,
-              lineHeight: 1,
-            }}
-          >
-            ×
-          </button>
+          {image ? (
+            <div style={{ position: 'relative' }}>
+              <img
+                src={image.dataUrl}
+                alt="待识别图片"
+                data-image-thumb
+                style={{ display: 'block', width: '100%', height: 168, objectFit: 'cover', borderRadius: 10, background: 'var(--subtle)' }}
+              />
+              <button
+                type="button"
+                data-image-remove
+                aria-label="移除图片"
+                title="移除图片"
+                onClick={() => {
+                  onImageChange?.(null);
+                  setCardOpen(false);
+                }}
+                className="lw-press flex items-center justify-center"
+                style={{
+                  position: 'absolute',
+                  right: 6,
+                  top: 6,
+                  width: 26,
+                  height: 26,
+                  borderRadius: 999,
+                  border: '1px solid var(--hairline)',
+                  background: 'var(--surface)',
+                  color: 'var(--ink)',
+                  boxShadow: 'var(--shadow-card)',
+                  cursor: 'pointer',
+                  fontSize: 15,
+                  lineHeight: 1,
+                }}
+              >
+                ×
+              </button>
+              <div style={{ marginTop: 8, fontSize: 12, lineHeight: 1.4, color: 'var(--ink-3)' }}>
+                {image.width}×{image.height} · 已压缩为 JPEG
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              data-image-empty
+              onClick={() => fileRef.current?.click()}
+              className="flex w-full items-center justify-center text-center"
+              style={{
+                width: '100%',
+                height: 118,
+                padding: '0 18px',
+                borderRadius: 12,
+                border: '1.5px dashed var(--hairline-strong, var(--hairline))',
+                background: 'var(--surface-2)',
+                color: 'var(--ink-3)',
+                fontSize: 14,
+                lineHeight: 1.6,
+                cursor: 'pointer',
+              }}
+            >
+              Ctrl+V 粘贴图片 或将图片拖拽至此处
+            </button>
+          )}
         </div>
       ) : null}
 
@@ -230,19 +286,21 @@ export default function PromptBar({
       <button
         type="button"
         data-image-button
+        data-open={cardOpen ? 'true' : 'false'}
         aria-label="上传图片"
-        title={imageBusy ? '正在处理图片…' : '上传题目图片（也支持 Ctrl+V 粘贴 / 拖拽）'}
-        onClick={() => fileRef.current?.click()}
+        aria-expanded={cardOpen}
+        title={imageBusy ? '正在处理图片…' : '图片：点击展开，或直接 Ctrl+V 粘贴 / 拖拽'}
+        onClick={() => setCardOpen((v) => !v)}
         className="lw-press flex shrink-0 items-center justify-center rounded-full transition-colors"
         style={{
-          width: 44,
-          height: 44,
-          color: image ? 'var(--accent)' : 'var(--ink-2)',
-          background: image ? 'var(--accent-weak)' : 'transparent',
+          width: 56,
+          height: 56,
+          color: image || cardOpen ? 'var(--accent)' : 'var(--ink)',
+          background: image || cardOpen ? 'var(--accent-weak)' : 'transparent',
           opacity: imageBusy ? 0.5 : 1,
         }}
       >
-        <IconImage size={24} />
+        <IconImage size={32} />
       </button>
 
       <input
