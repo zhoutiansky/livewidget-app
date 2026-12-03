@@ -11,7 +11,7 @@ import { IconArrowLeft, IconPencil, IconUndo, IconWindow } from '../lib/icons.js
  *    不做宽度动画（宽度动画会带动中间胶囊抖动）。
  */
 
-function CapButton({ icon, label, onClick, active, ariaLabel, testId }) {
+function CapButton({ icon, label, onClick, active, ariaLabel, testId, pad = 16, gap = 6 }) {
   return (
     <button
       type="button"
@@ -20,8 +20,17 @@ function CapButton({ icon, label, onClick, active, ariaLabel, testId }) {
       aria-pressed={active || undefined}
       data-testid={testId}
       title={label}
-      className="lw-press flex items-center gap-2 transition-colors"
-      style={{ color: active ? 'var(--accent)' : 'var(--ink-2)', fontSize: 18, lineHeight: 1.5, whiteSpace: 'nowrap', flexShrink: 0 }}
+      className="lw-press flex items-center transition-colors"
+      style={{
+        color: active ? 'var(--accent)' : 'var(--ink-2)',
+        fontSize: 18,
+        lineHeight: 1.5,
+        whiteSpace: 'nowrap',
+        flexShrink: 0,
+        gap,
+        paddingInline: pad,
+        height: 74,
+      }}
     >
       <span className="flex shrink-0 items-center justify-center" style={{ width: 24, height: 24 }}>{icon}</span>
       <span style={{ whiteSpace: 'nowrap' }}>{label}</span>
@@ -162,7 +171,7 @@ export default function Dock({
           gridArea: '1 / 1',
           width: '100%',
           minWidth: 0,
-          gap: 12,
+          gap: 16,
           opacity: annotating ? 0 : 1,
           transform: annotating ? 'translateY(10px) scale(0.97)' : 'translateY(0) scale(1)',
           transition: 'opacity 200ms var(--ease-ios), transform 240ms var(--ease-ios)',
@@ -170,8 +179,11 @@ export default function Dock({
         }}
         data-dock-row
       >
-        <div className="lw-dock-btn flex shrink-0 items-center" style={{ height: 74, padding: '18px 0' }}>
-          <CapButton icon={<IconArrowLeft size={24} />} label={backLabel} onClick={onBack} ariaLabel={backLabel} testId="dock-back" />
+        <div
+          className="lw-dock-btn flex shrink-0 items-center"
+          style={{ height: 74, padding: 0, flexShrink: 0, whiteSpace: 'nowrap' }}
+        >
+          <CapButton icon={<IconArrowLeft size={24} />} label={backLabel} onClick={onBack} ariaLabel={backLabel} testId="dock-back" pad={20} gap={8} />
         </div>
 
         <PromptBar
@@ -188,7 +200,10 @@ export default function Dock({
           placeholder="输入想法来微调或重新生成教具"
         />
 
-        <div className="lw-dock-btn flex shrink-0 items-center" style={{ height: 74, padding: '18px 0', gap: 'clamp(12px, 1.2vw, 28px)' }}>
+        <div
+          className="lw-dock-btn flex shrink-0 items-center"
+          style={{ height: 74, padding: 0, gap: 0, flexShrink: 0, whiteSpace: 'nowrap' }}
+        >
           <CapButton icon={<IconPencil size={24} />} label="批注" onClick={onAnnotate} active={annotating} ariaLabel="批注" testId="dock-annotate" />
           <Divider />
           <CapButton icon={<IconUndo size={24} />} label="刷新" onClick={onReset} ariaLabel="重置教具状态" testId="dock-reset" />

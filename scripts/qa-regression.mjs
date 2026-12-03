@@ -1263,6 +1263,147 @@ assert(track && track.bottomGap >= 8, '[对抗16] 操作坞贴底安全间距（
 await setViewport(1920, 1080);
 await goto(page, BASE, 800);
 
+/* ══════════ 24. 对抗门禁：底栏按钮不被挤压（1280 / 2560） ══════════ */
+for (const [vw, vh] of [[1280, 800], [2560, 1440]]) {
+  await goto(page, `${BASE}?preset=sushi`, 1100);
+  await setViewport(vw, vh);
+  await sleep(420);
+  const bar = await J(`(() => {
+    const row = document.querySelector('[data-dock-row]');
+    const card = document.querySelector('[data-stage-card]').getBoundingClientRect();
+    const back = document.querySelector('[data-testid=dock-back]');
+    const tools = document.querySelector('[data-testid=dock-pip]').closest('.lw-dock-btn');
+    const prompt = document.querySelector('[data-prompt-bar=dock]');
+    const r = (el) => el.getBoundingClientRect();
+    const btns = [...row.querySelectorAll('button')];
+    const overflow = btns.filter((b) => b.scrollWidth > b.clientWidth + 1);
+    const notNowrap = [back, document.querySelector('[data-testid=dock-annotate]'), document.querySelector('[data-testid=dock-reset]'), document.querySelector('[data-testid=dock-pip]')]
+      .filter((b) => b && getComputedStyle(b).whiteSpace !== 'nowrap').length;
+    return JSON.stringify({
+      vw: window.innerWidth,
+      overflow: overflow.length,
+      notNowrap,
+      gapLeft: Math.round(r(prompt).left - r(back).right),
+      gapRight: Math.round(r(tools).left - r(prompt).right),
+      backH: Math.round(r(back).height),
+      promptH: Math.round(r(prompt).height),
+      backLeft: Math.round(r(back).left - card.left),
+      toolsRight: Math.round(r(tools).right - card.right),
+      promptW: Math.round(r(prompt).width),
+      rowW: Math.round(r(row).width),
+    });
+  })()`);
+  assert(bar.vw === vw, `[${vw}] 底栏视口生效`, bar.vw);
+  assert(bar.overflow === 0, `[${vw}] 底栏按钮无文字溢出（scrollWidth ≤ clientWidth）`, bar.overflow);
+  assert(bar.notNowrap === 0, `[${vw}] 底栏按钮全部 nowrap（不换行）`, bar.notNowrap);
+  assert(bar.gapLeft >= 12 && bar.gapRight >= 12, `[${vw}] 返回/工具条与输入框间距 ≥12px`, { l: bar.gapLeft, r: bar.gapRight });
+  assert(Math.abs(bar.backH - bar.promptH) <= 1, `[${vw}] 返回按钮与 PromptBar 等高`, { back: bar.backH, prompt: bar.promptH });
+  assert(bar.backLeft >= -1 && bar.backLeft <= 2, `[${vw}] 返回按钮贴齐画板左边缘`, bar.backLeft);
+  assert(bar.toolsRight >= -2 && bar.toolsRight <= 1, `[${vw}] 工具条贴齐画板右边缘`, bar.toolsRight);
+  assert(bar.promptW >= bar.rowW - 520, `[${vw}] PromptBar 吸收剩余宽度（不被两侧挤压）`, { prompt: bar.promptW, row: bar.rowW });
+}
+
+/* ══════════ 25. 对抗门禁：双主题对比度（首页/库/广场/教具页 × 2 尺寸） ══════════ */
+const CONTRAST = `(() => {
+  const parse = (c) => { const m = c.match(/\\d+(\\.\\d+)?/g); return m ? m.slice(0, 3).map(Number) : null; };
+  const lum = (rgb) => { const f = rgb.map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+  const bgOf = (el) => {
+    let n = el;
+    while (n) {
+      const c = getComputedStyle(n).backgroundColor;
+      const m = c && c.match(/rgba?\\(([^)]+)\\)/);
+      if (m) { const p = m[1].split(',').map(Number); if (p.length < 4 || p[3] > 0.5) return c; }
+      n = n.parentElement;
+    }
+    return 'rgb(255,255,255)';
+  };
+  const bad = [];
+  document.querySelectorAll('[data-view] span, [data-view] p, [data-view] h1, [data-view] button').forEach((el) => {
+    const txt = (el.textContent || '').trim();
+    if (!txt || txt.length > 30 || !el.getClientRects().length) return;
+    const fg = parse(getComputedStyle(el).color);
+    const bg = parse(bgOf(el));
+    if (!fg || !bg) return;
+    const l1 = lum(fg), l2 = lum(bg);
+    const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    if (ratio < 3) bad.push({ t: txt.slice(0, 12), r: +ratio.toFixed(2) });
+  });
+  return JSON.stringify({ theme: document.querySelector('[data-theme]')?.getAttribute('data-theme'), bad: bad.slice(0, 5) });
+})()`;
+
+for (const [vw, vh] of [[1280, 800], [2560, 1440]]) {
+  await goto(page, `${BASE}?theme=board`, 1000);
+  await setViewport(vw, vh);
+  await sleep(300);
+  const homeC = await J(CONTRAST);
+  assert(homeC.theme === 'board' && homeC.bad.length === 0, `[${vw}] 黑板主题 · 首页无低对比文字`, homeC.bad);
+  await clickAt('[data-nav="library"]');
+  await sleep(700);
+  const libC = await J(CONTRAST);
+  assert(libC.bad.length === 0, `[${vw}] 黑板主题 · 教具库无低对比文字`, libC.bad);
+  await clickAt('[data-nav="plaza"]');
+  await sleep(700);
+  const plazaC = await J(CONTRAST);
+  assert(plazaC.bad.length === 0, `[${vw}] 黑板主题 · 广场无低对比文字`, plazaC.bad);
+
+  await goto(page, `${BASE}?preset=sushi&theme=board`, 1100);
+  await setViewport(vw, vh);
+  await sleep(400);
+  const teachC = await J(CONTRAST);
+  assert(teachC.theme === 'board' && teachC.bad.length === 0, `[${vw}] 黑板主题 · 教具页无低对比文字`, teachC.bad);
+}
+
+/* ══════════ 26. 对抗门禁：浮层边界（1280 / 2560） ══════════ */
+for (const [vw, vh] of [[1280, 800], [2560, 1440]]) {
+  await goto(page, BASE, 1000);
+  await setViewport(vw, vh);
+  await sleep(320);
+  await evaluate(page, `(() => { document.querySelector('[data-prompt-bar=home] button')?.click(); return '1'; })()`);
+  await sleep(500);
+  const dd = await J(`(() => {
+    const el = [...document.querySelectorAll('[data-curriculum-popover],[role=listbox],[data-cc-pop]')].find((e) => e.getBoundingClientRect().height > 40);
+    if (!el) return 'null';
+    const r = el.getBoundingClientRect();
+    return JSON.stringify({ ofR: r.right > window.innerWidth + 1, ofB: r.bottom > window.innerHeight + 1, ofL: r.left < -1 });
+  })()`);
+  assert(dd !== null, `[${vw}] 学科下拉可打开`);
+  assert(dd && !dd.ofR && !dd.ofB && !dd.ofL, `[${vw}] 学科下拉不越出视口`, dd);
+  await evaluate(page, `document.body.click()`);
+
+  await goto(page, `${BASE}?preset=sushi`, 1100);
+  await setViewport(vw, vh);
+  await sleep(380);
+  await clickAt('[data-testid="dock-annotate"]');
+  await sleep(700);
+  const ab = await J(`(() => {
+    const el = document.querySelector('[data-annotation-toolbar]');
+    if (!el) return 'null';
+    const r = el.getBoundingClientRect();
+    return JSON.stringify({ ofR: r.right > window.innerWidth + 1, ofB: r.bottom > window.innerHeight + 1 });
+  })()`);
+  assert(ab !== null && !ab.ofR && !ab.ofB, `[${vw}] 批注工具条不越出视口`, ab);
+  await clickAt('[data-tool="done"]');
+  await sleep(500);
+
+  await clickAt('[data-testid="dock-pip"]');
+  await sleep(700);
+  const pip = await J(`(() => {
+    const el = document.querySelector('[data-pip]');
+    if (!el) return 'null';
+    const r = el.getBoundingClientRect();
+    const dock = document.querySelector('[data-dock]').getBoundingClientRect();
+    return JSON.stringify({ ofR: r.right > window.innerWidth + 1, ofB: r.bottom > window.innerHeight + 1, gap: Math.round(dock.top - r.bottom) });
+  })()`);
+  assert(pip !== null && !pip.ofR && !pip.ofB, `[${vw}] 小窗不越出视口`, pip);
+  assert(pip && pip.gap >= 8, `[${vw}] 小窗不遮挡底栏（≥8px）`, pip && pip.gap);
+  await clickAt('[data-testid="dock-pip"]');
+  await sleep(400);
+}
+
+await goto(page, BASE, 800);
+await setViewport(1920, 1080);
+await sleep(200);
+
 /* ══════════ 7. 全局溢出与日志 ══════════ */
 const sc = await globalScroll();
 assert(sc.sh === 1080, '页面无纵向溢出（scrollHeight = 1080）', sc);

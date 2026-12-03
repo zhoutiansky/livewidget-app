@@ -96,7 +96,7 @@ export default function PromptBar({
       data-prompt-bar={variant}
       style={{
         /* 首页：跟随共享容器；教具底栏：flex:1 1 auto 真实填满中间全部空间 */
-        flex: home ? '0 0 auto' : '1 1 auto',
+        flex: home ? '0 0 auto' : '1 1 0%',
         width: home ? '100%' : 'auto',
         minWidth: 0,
         maxWidth: 'none',
