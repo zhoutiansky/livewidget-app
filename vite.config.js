@@ -58,6 +58,9 @@ export default defineConfig(({ mode }) => ({
         '**/docs/**',
         '**/node_modules/**',
         '**/.shots/**',
+        // 打包工具与浏览器调试缓存（electron-builder 下载、Edge GPU cache）—— 内含被锁定的 .db，必须忽略
+        '**/.cache/**',
+        '**/.edgedata*/**',
         '**/dist/**',
         '**/release/**',
         '**/*.tmp',

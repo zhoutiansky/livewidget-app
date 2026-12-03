@@ -70,9 +70,12 @@
     ],
     "win": {
       "icon": "build/icon.ico",
+      "executableName": "LiveWidget",
+      "artifactName": "LiveWidget-Green-${version}-${arch}.${ext}",
       "target": [
         { "target": "nsis", "arch": ["x64"] },
-        { "target": "portable", "arch": ["x64"] }
+        { "target": "portable", "arch": ["x64"] },
+        { "target": "zip", "arch": ["x64"] }
       ]
     },
     "nsis": {

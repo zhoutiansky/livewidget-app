@@ -25,7 +25,12 @@ npm run build:win    # 桌面端前端（base: './' + 生产 API）→ NSIS 安�
 | 文件 | 说明 |
 | --- | --- |
 | `release/LiveWidget-Setup-1.0.0.exe` | NSIS 安装向导：`oneClick: false`，可自定义安装目录，创建桌面 / 开始菜单快捷方式 |
-| `release/LiveWidget-Portable-1.0.0.exe` | 免安装便携版，双击即用 |
+| `release/LiveWidget-Portable-1.0.0.exe` | NSIS 自解压便携版：单文件，运行时解压到 `%TEMP%` 再启动 |
+| `release/LiveWidget-Green-1.0.0-x64.zip` | 绿色免安装包：解压即用，不经过 NSIS / 不写 `%TEMP%`，最稳妥 |
+
+> **安装/解压路径必须是纯 ASCII 字符**（例如 `D:\LiveWidget` 或默认的 `%LOCALAPPDATA%\Programs\LiveWidget`）。路径含中文时，Electron 会在启动阶段崩溃、NSIS 便携版会报 `NSIS Error: Error writing temporary file`；这不是安装包损坏。可执行文件名已固定为 `LiveWidget.exe`，安装目录也默认使用 ASCII 名称。
+
+> 便携版依赖 NSIS 在 `%TEMP%` 自解压；若 `%TEMP%` 被安全软件（如 Kaspersky）或受限运行环境拒绝写入，会出现同样的提示。此时优先使用 `zip` 绿色包。
 
 约定：
 

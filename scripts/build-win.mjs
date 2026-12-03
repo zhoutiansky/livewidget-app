@@ -35,21 +35,23 @@ function humanSize(bytes) {
 
 function reportArtifacts() {
   const releaseDir = join(ROOT, 'release');
-  const exes = existsSync(releaseDir)
+  const artifacts = existsSync(releaseDir)
     ? readdirSync(releaseDir)
-        .filter((file) => file.toLowerCase().endsWith('.exe'))
+        .filter((file) => /\.(exe|zip)$/i.test(file))
         .map((file) => {
           const full = join(releaseDir, file);
           return { file: full, size: statSync(full).size };
         })
     : [];
 
-  if (exes.length < 2) {
-    throw new Error(`release/ 下应产出 2 个 .exe（安装版 + 便携版），实际 ${exes.length} 个`);
+  if (artifacts.length < 3) {
+    throw new Error(`release/ 下应产出 3 个产物（安装版 + 便携版 + 绿色 zip），实际 ${artifacts.length} 个`);
   }
 
   console.log('\n[win] 出包完成：');
-  for (const item of exes) console.log(`  - ${item.file}\n    ${humanSize(item.size)}`);
+  for (const item of artifacts.sort((a, b) => a.file.localeCompare(b.file))) {
+    console.log(`  - ${item.file}\n    ${humanSize(item.size)}`);
+  }
 }
 
 async function main() {

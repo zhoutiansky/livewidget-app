@@ -6,7 +6,9 @@
 
 ### 桌面端
 
-- **双安装包**：`electron-builder` 产出 NSIS 安装向导（`oneClick: false`，可自定义目录、创建桌面快捷方式）与 portable 免安装版，输出到 `release/`（不入仓）
+- **三种产物**：`electron-builder` 产出 NSIS 安装向导（`oneClick: false`，可自定义目录、创建桌面快捷方式）、portable 便携版与 **zip 绿色免安装包**，输出到 `release/`（不入仓）
+- **路径兼容修复**：可执行文件与默认安装目录改为 ASCII `LiveWidget`；安装包 / 绿色包必须放在纯 ASCII 路径（如 `D:\LiveWidget`）。中文路径会导致 NSIS 便携版报 `NSIS Error: Error writing temporary file`，并让 Electron 在启动阶段崩溃
+- **绿色包**：zip 解压即用，彻底绕开 NSIS 自解压对 `%TEMP%` 的写入依赖
 - **生产接口**：`vite build --mode desktop` 显式注入 `VITE_API_BASE_URL=https://157826.xyz`，包内无 `.env` 与服务端密钥；`base: './'` 保证本地加载不白屏，Web / Docker 构建保持 `/`
 - **大屏体验**：1440×900（最小 1280×720）、F11 全屏、隐藏英文菜单栏、窗口标题固定
 - **权限与外链**：自动放行麦克风（`setPermissionRequestHandler`），站外链接交给系统默认浏览器
