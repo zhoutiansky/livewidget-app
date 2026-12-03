@@ -34,7 +34,7 @@ git push origin v1.0-phase1-freeze                               # 封版标签
 | `ASR_API_KEY` | | — | 语音服务密钥 |
 | `ASR_PROVIDER` | | — | 供应商标识，仅用于报表 |
 | `ASR_LANG` | | `zh-CN` | 识别语言 |
-| `SKILL_DIR` | | 自动 | 覆盖 Skill 目录，默认依次尝试 `./skill`、`../livewidget-pedagogy-skill` |
+| `SKILL_DIR` | | 自动 | 覆盖 Skill 目录，默认读 `./skill`（仓库内自包含副本） |
 
 ## 3. 三种启动方式
 

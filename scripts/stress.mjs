@@ -89,7 +89,7 @@ await screenshot(page, 'D:/agent工作区/.shots/s1-sushi.png');
 /* ══ B. 压力注入 ══ */
 
 // B1 10 节点时间轴 → 自动横向滚动
-const sushi = JSON.parse(readFileSync('../livewidget-pedagogy-skill/fixtures/sushi-timeline.json', 'utf8'));
+const sushi = JSON.parse(readFileSync('skill/fixtures/sushi-timeline.json', 'utf8'));
 const ten = JSON.parse(JSON.stringify(sushi));
 const extra = ['苏州', '常州', '润州', '虔州'];
 ten.data.nodes = [
@@ -159,7 +159,7 @@ out.sixteenNodes.curve = await J(`(() => {
 await screenshot(page, 'D:/agent工作区/.shots/s2b-timeline-16.png');
 
 // B2 12 结构 → 右侧清单滚动，顶部解析稳定
-const cell = JSON.parse(readFileSync('../livewidget-pedagogy-skill/fixtures/cell-anatomy.json', 'utf8'));
+const cell = JSON.parse(readFileSync('skill/fixtures/cell-anatomy.json', 'utf8'));
 const many = JSON.parse(JSON.stringify(cell));
 const extraStructs = [
   { id: 'ribosome', name: '核糖体', blurb: '蛋白质装配车间，附着在内质网或游离', present: ['animal', 'plant'] },
@@ -182,7 +182,7 @@ out.manyStructures.rail = await J(`(() => {
 await screenshot(page, 'D:/agent工作区/.shots/s3-anatomy-12.png');
 
 // B3 10 张概念积木（降级布局）
-const heart = JSON.parse(readFileSync('../livewidget-pedagogy-skill/fixtures/concept-grid-heart.json', 'utf8'));
+const heart = JSON.parse(readFileSync('skill/fixtures/concept-grid-heart.json', 'utf8'));
 const tenCards = JSON.parse(JSON.stringify(heart));
 tenCards.data.cards = [
   ...tenCards.data.cards,

@@ -634,7 +634,7 @@ const dirtySyntax = {
   },
 };
 
-const schema = JSON.parse(readFileSync(new URL('../../livewidget-pedagogy-skill/schema.json', import.meta.url), 'utf8'));
+const schema = JSON.parse(readFileSync(new URL('../skill/schema.json', import.meta.url), 'utf8'));
 const { validateAndRepair } = await import('../server/livewidget.mjs');
 const backend = validateAndRepair(JSON.parse(JSON.stringify(dirtySyntax)), schema);
 const cleaned = (backend.widget && backend.widget.data && backend.widget.data.blocks) || [];

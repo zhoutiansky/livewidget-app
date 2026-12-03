@@ -18,8 +18,8 @@ import { loadAnchor, saveAnchor, toPayload, labelOf } from './lib/curriculum.js'
 import { useLibrary, upsertWidget, renameLibraryItem, removeLibraryItem, listLibrary } from './lib/storage.js';
 import { shouldKeepBase } from './lib/intent.js';
 import { generateWidget, offlineRoute } from './lib/deepseek.js';
-import { validateWidget } from '../../livewidget-pedagogy-skill/scripts/contract.mjs';
-import schema from '../../livewidget-pedagogy-skill/schema.json';
+import { validateWidget } from '../skill/scripts/contract.mjs';
+import schema from '../skill/schema.json';
 
 const W = 1920;
 const H = 1080;

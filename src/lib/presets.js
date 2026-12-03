@@ -1,11 +1,11 @@
 /**
- * 预设注册表：直接引用 livewidget-pedagogy-skill/fixtures 下的真实夹具，
+ * 预设注册表：直接引用仓库内 skill/fixtures 下的真实夹具，
  * 保证「沙盒里看到的就是 Skill 契约文件」，不做副本。
  */
-import sushi from '../../../livewidget-pedagogy-skill/fixtures/sushi-timeline.json';
-import refraction from '../../../livewidget-pedagogy-skill/fixtures/light-refraction.json';
-import cell from '../../../livewidget-pedagogy-skill/fixtures/cell-anatomy.json';
-import unitCircle from '../../../livewidget-pedagogy-skill/fixtures/unit-circle.json';
+import sushi from '../../skill/fixtures/sushi-timeline.json';
+import refraction from '../../skill/fixtures/light-refraction.json';
+import cell from '../../skill/fixtures/cell-anatomy.json';
+import unitCircle from '../../skill/fixtures/unit-circle.json';
 import syntax from '../data/plaza/syntax.json';
 
 export const PRESETS = [

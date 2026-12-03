@@ -145,7 +145,7 @@ npm run dev          # http://127.0.0.1:5180
 
 ## 两种接入口
 
-1. **JSON 调试抽屉**：粘贴 Skill 输出的 JSON → 用与 Skill 同一份契约（`../livewidget-pedagogy-skill/schema.json` + `scripts/contract.mjs`）校验 → 上屏。
+1. **JSON 调试抽屉**：粘贴 Skill 输出的 JSON → 用与 Skill 同一份契约（`skill/schema.json` + `skill/scripts/contract.mjs`）校验 → 上屏。
 2. **实时生成**：底部中间胶囊 → 一句话需求 → 走服务端 `POST /api/generate`。
 
 ### 服务端 /api/generate（Single Source of Truth）
@@ -159,7 +159,7 @@ npm run dev          # http://127.0.0.1:5180
 ```
 
 - 本地：`vite.config.js` 的 `livewidgetApi()` 中间件。
-- 线上：`api/generate.js`（Vercel Serverless）复用同一份 `server/livewidget.mjs`，部署时把 `livewidget-pedagogy-skill/` 一并放到仓库根。
+- 线上：`api/generate.js`（Vercel Serverless）复用同一份 `server/livewidget.mjs`；Skill 以仓库内 `skill/` 副本随代码分发。
 - 前端可传 `{ prompt, current }`，`current` 为当前教具 JSON，即「在现有教具上微调」。
 
 ### 配置密钥

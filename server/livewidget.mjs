@@ -6,7 +6,7 @@
  */
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { validateWidget } from '../../livewidget-pedagogy-skill/scripts/contract.mjs';
+import { validateWidget } from '../skill/scripts/contract.mjs';
 import { dedupeById, resolveTree } from '../src/lib/graph.js';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { getAsrLimiter, getLimiter } from './limits.mjs';
@@ -224,7 +224,6 @@ export function resolveSkillDir(root, env = {}) {
   const candidates = [];
   if (env.SKILL_DIR) candidates.push(resolve(env.SKILL_DIR));
   candidates.push(join(root, 'skill'));
-  candidates.push(resolve(root, '..', 'livewidget-pedagogy-skill'));
   for (const dir of candidates) {
     try {
       if (statSync(join(dir, 'SKILL.md')).isFile()) return dir;

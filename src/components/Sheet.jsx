@@ -1,6 +1,6 @@
 import React from 'react';
-import schema from '../../../livewidget-pedagogy-skill/schema.json';
-import { validateWidget } from '../../../livewidget-pedagogy-skill/scripts/contract.mjs';
+import schema from '../../skill/schema.json';
+import { validateWidget } from '../../skill/scripts/contract.mjs';
 import { generateWidget, offlineRoute } from '../lib/deepseek.js';
 
 /**

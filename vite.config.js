@@ -42,7 +42,7 @@ export default defineConfig({
     port: 5180,
     strictPort: true,
     fs: {
-      // 直接读取 ../livewidget-pedagogy-skill 里的真实夹具与契约，避免副本漂移
+      // 直接读取仓库内 skill/ 的真实夹具与契约（由 npm run skill:sync 同步）
       allow: [resolve(__dirname), resolve(__dirname, '..')],
     },
     watch: {

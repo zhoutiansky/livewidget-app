@@ -128,7 +128,7 @@ await click(page, jsonBtn.x, jsonBtn.y);
 await new Promise((r) => setTimeout(r, 500));
 
 const { readFileSync } = await import('node:fs');
-const heart = JSON.stringify(JSON.parse(readFileSync('../livewidget-pedagogy-skill/fixtures/concept-grid-heart.json', 'utf8')), null, 2);
+const heart = JSON.stringify(JSON.parse(readFileSync('skill/fixtures/concept-grid-heart.json', 'utf8')), null, 2);
 await evaluate(
   page,
   `(() => {

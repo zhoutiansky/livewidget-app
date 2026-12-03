@@ -12,7 +12,7 @@
     "build": "vite build",
     "preview": "vite preview --port 5181",
     "offline": "node scripts/serve.mjs",
-    "validate": "node ../livewidget-pedagogy-skill/scripts/validate-fixtures.mjs",
+    "validate": "node skill/scripts/validate-fixtures.mjs",
     "qa": "node scripts/qa-regression.mjs",
     "qa:verify": "node scripts/verify.mjs",
     "qa:stress": "node scripts/stress.mjs",
@@ -27,7 +27,8 @@
     "qa:round8": "node scripts/p8-shots.mjs",
     "qa:round9": "node scripts/p9-shots.mjs",
     "qa:final": "node scripts/p10-shots.mjs",
-    "qa:round10": "node scripts/p14-shots.mjs"
+    "qa:round10": "node scripts/p14-shots.mjs",
+    "verify:clean": "node scripts/verify-clean-room.mjs"
   },
   "dependencies": {
     "react": "18.3.1",

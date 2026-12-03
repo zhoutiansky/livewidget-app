@@ -6,7 +6,7 @@
  */
 import { Readable } from 'node:stream';
 import { handleGenerate, validateAndRepair, readDotEnv } from '../server/livewidget.mjs';
-import schema from '../../livewidget-pedagogy-skill/schema.json' with { type: 'json' };
+import schema from '../skill/schema.json' with { type: 'json' };
 import { readFileSync } from 'node:fs';
 
 const ROOT = process.cwd();
@@ -40,7 +40,7 @@ const badKey = await call({ prompt: '讲一下苏轼的豁达' }, { DEEPSEEK_API
 console.log('2) BAD_KEY →', badKey.status, badKey.body.code, '|', (badKey.body.message || '').slice(0, 60) + '…');
 
 /* 3. 确定性修复 */
-const broken = JSON.parse(readFileSync('../livewidget-pedagogy-skill/fixtures/sushi-timeline.json', 'utf8'));
+const broken = JSON.parse(readFileSync('skill/fixtures/sushi-timeline.json', 'utf8'));
 broken.meta.title = '苏轼行迹与诗词情绪图谱完整课件'; // 16 字，超 12
 broken.caption.text = '这是一段故意写得非常非常长的解析文案，用来验证服务端会把超过五十六个字符的卡片正文自动截断到合规长度，而不是把整份教具退回。';
 broken.style = { color: 'red' }; // 多余字段
