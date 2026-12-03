@@ -78,7 +78,7 @@ export const IconSun = (p) => (
     <path d="M22.4998 12H20.9248" />
     <path d="M19.4247 4.57544L18.3111 5.68915" />
     <path d="M12 1.5V3.075" />
-    <path d="M12 22.5V20.9251" fill="currentColor" stroke="none" />
+    <path d="M12 22.5V20.9251" />
     <circle cx="12" cy="12" r="5.4" fill="currentColor" stroke="none" />
   </Svg>
 );

@@ -953,6 +953,35 @@ await J(`(async () => {
   return '1';
 })()`);
 
+/* ══════════ 19. 对抗门禁：侧栏主题图标完整（8 向太阳 + 月亮）且不被裁切 ══════════ */
+await goto(page, BASE, 1200);
+const iconGeo = await J(`(() => {
+  const sun = document.querySelector('[data-theme-set="paper"] svg');
+  const moon = document.querySelector('[data-theme-set="board"] svg');
+  if (!sun || !moon) return 'null';
+  const strokeRays = [...sun.querySelectorAll('path')].filter((pa) => getComputedStyle(pa).stroke !== 'none' && pa.getAttribute('d'));
+  const bottom = [...sun.querySelectorAll('path')].find((pa) => (pa.getAttribute('d') || '').startsWith('M12 22.5'));
+  const sb = sun.getBoundingClientRect();
+  const sp = sun.parentElement.getBoundingClientRect();
+  const mb = moon.getBoundingClientRect();
+  const mp = moon.parentElement.getBoundingClientRect();
+  return JSON.stringify({
+    sunRays: strokeRays.length,
+    sunViewBox: sun.getAttribute('viewBox'),
+    bottomRayStroke: bottom ? getComputedStyle(bottom).stroke : null,
+    sunClipped: sb.top < sp.top - 0.5 || sb.bottom > sp.bottom + 0.5 || sb.left < sp.left - 0.5,
+    moonPath: moon.querySelectorAll('path').length,
+    moonStroke: getComputedStyle(moon.querySelector('path')).stroke,
+    moonClipped: mb.top < mp.top - 0.5 || mb.bottom > mp.bottom + 0.5,
+  });
+})()`);
+assert(iconGeo !== null, '[对抗12] 侧栏主题图标存在');
+assert(iconGeo && iconGeo.sunRays === 8, '[对抗12] 太阳图标 8 向射线完整（无 fill 假线条）', iconGeo && iconGeo.sunRays);
+assert(iconGeo && iconGeo.bottomRayStroke !== 'none', '[对抗12] 6 点钟射线是描边而非填充', iconGeo && iconGeo.bottomRayStroke);
+assert(iconGeo && iconGeo.sunViewBox === '0 0 24 24', '[对抗12] 太阳 viewBox 正确', iconGeo && iconGeo.sunViewBox);
+assert(iconGeo && !iconGeo.sunClipped && !iconGeo.moonClipped, '[对抗12] 太阳/月亮图标未被容器裁切', iconGeo);
+assert(iconGeo && iconGeo.moonPath >= 1 && iconGeo.moonStroke !== 'none', '[对抗12] 月亮图标描边正常（随 currentColor）', iconGeo && iconGeo.moonStroke);
+
 /* ══════════ 7. 全局溢出与日志 ══════════ */
 const sc = await globalScroll();
 assert(sc.sh === 1080, '页面无纵向溢出（scrollHeight = 1080）', sc);
