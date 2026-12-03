@@ -119,11 +119,13 @@ const AnnotationLayer = React.forwardRef(function AnnotationLayer({ active, colo
       });
     };
     window.addEventListener('resize', onResize);
+    window.addEventListener('lw:stage-scale', onResize);
     window.visualViewport?.addEventListener?.('resize', onResize);
 
     return () => {
       ro.disconnect();
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('lw:stage-scale', onResize);
       window.visualViewport?.removeEventListener?.('resize', onResize);
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };

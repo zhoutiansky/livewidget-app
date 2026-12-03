@@ -152,15 +152,17 @@ export default function Dock({
   return (
     <div
       data-dock
-      className="absolute"
-      style={{ left: '50%', top: 944, transform: 'translateX(-50%)', width: 1582, display: 'grid', placeItems: 'start center' }}
+      style={{ position: 'relative', width: '100%', minWidth: 0, display: 'grid', placeItems: 'start center' }}
     >
       {/* 三胶囊 */}
       <div
         className="flex items-center"
         style={{
           gridArea: '1 / 1',
-          gap: 24,
+          width: '100%',
+          maxWidth: 1582,
+          minWidth: 0,
+          gap: 'clamp(12px, 1.4vw, 24px)',
           opacity: annotating ? 0 : 1,
           transform: annotating ? 'translateY(10px) scale(0.97)' : 'translateY(0) scale(1)',
           transition: 'opacity 200ms var(--ease-ios), transform 240ms var(--ease-ios)',
@@ -168,7 +170,7 @@ export default function Dock({
         }}
         data-dock-row
       >
-        <div className="lw-dock-btn flex shrink-0 items-center" style={{ height: 74, padding: '18px 24px' }}>
+        <div className="lw-dock-btn flex shrink-0 items-center" style={{ height: 74, padding: '18px clamp(14px, 1.2vw, 24px)' }}>
           <CapButton icon={<IconArrowLeft size={24} />} label="返回首页" onClick={onBack} ariaLabel="返回首页" testId="dock-back" />
         </div>
 
@@ -186,7 +188,7 @@ export default function Dock({
           placeholder="输入想法来微调或重新生成教具"
         />
 
-        <div className="lw-dock-btn flex shrink-0 items-center" style={{ height: 74, padding: '18px 24px', gap: 28 }}>
+        <div className="lw-dock-btn flex shrink-0 items-center" style={{ height: 74, padding: '18px clamp(12px, 1vw, 24px)', gap: 'clamp(12px, 1.2vw, 28px)' }}>
           <CapButton icon={<IconPencil size={24} />} label="批注" onClick={onAnnotate} active={annotating} ariaLabel="批注" testId="dock-annotate" />
           <Divider />
           <CapButton icon={<IconUndo size={24} />} label="刷新" onClick={onReset} ariaLabel="重置教具状态" testId="dock-reset" />

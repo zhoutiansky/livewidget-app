@@ -49,6 +49,49 @@ function useFitScale() {
   return scale;
 }
 
+/** 把固定设计尺寸的舞台等比缩放并居中到可用区域（只缩放舞台，不缩放整页） */
+function StageFit({ designW, designH, children }) {
+  const ref = React.useRef(null);
+  const [box, setBox] = React.useState({ w: 0, h: 0 });
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver((entries) => {
+      const r = entries[0].contentRect;
+      setBox({ w: r.width, h: r.height });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const scale = box.w > 0 && box.h > 0 ? Math.min(box.w / designW, box.h / designH) : 1;
+  React.useEffect(() => {
+    const t = requestAnimationFrame(() => window.dispatchEvent(new Event('lw:stage-scale')));
+    return () => cancelAnimationFrame(t);
+  }, [scale]);
+  return (
+    <div
+      ref={ref}
+      data-stage-fit
+      style={{ position: 'relative', flex: 1, minWidth: 0, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}
+    >
+      <div
+        data-stage-design
+        style={{
+          width: designW,
+          height: designH,
+          flex: 'none',
+          display: 'flex',
+          flexDirection: 'column',
+          transform: `scale(${scale})`,
+          transformOrigin: 'center center',
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 /** URL 契约：/ 默认首页；?preset=sushi 直达教具页；?theme=board；?json=1 打开 JSON 抽屉 */
 function readUrlState() {
   const q = new URLSearchParams(window.location.search);
@@ -431,17 +474,25 @@ export default function App() {
   }
 
   return (
-    <div data-theme={theme} style={{ position: 'fixed', inset: 0, background: 'var(--canvas)', overflow: 'hidden' }}>
+    <div
+      data-theme={theme}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        width: '100vw',
+        height: '100%',
+        maxHeight: '100dvh',
+        background: 'var(--canvas)',
+        overflow: 'hidden',
+      }}
+    >
+      {/* 全站贴边外壳：侧栏固定 240，主工作区 flex:1 流式伸展，不做整页缩放 */}
       <div
         style={{
-          position: 'absolute',
-          left: '50%',
-          top: '50%',
-          width: W,
-          height: H,
-          transform: `scale(${scale}) translate(-50%, -50%)`,
-          transformOrigin: '0 0',
           display: 'flex',
+          width: '100%',
+          height: '100%',
+          minWidth: 0,
           background: 'var(--canvas)',
           color: 'var(--ink)',
           fontFamily: 'var(--font-ui)',
@@ -492,9 +543,23 @@ export default function App() {
         )}
 
         {view === 'teach' && (
-          <main key="teach" className="lw-view relative min-w-0 flex-1" data-view="teach" data-accent={accent}>
-            <header className="absolute flex items-center" style={{ left: 168, top: 51, width: 1584, gap: 20 }}>
-              <span style={{ fontSize: 18, lineHeight: 1.5, color: 'var(--accent)', whiteSpace: 'nowrap' }}>
+          <main
+            key="teach"
+            className="lw-view min-w-0 flex-1"
+            data-view="teach"
+            data-accent={accent}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              height: '100%',
+              minWidth: 0,
+              paddingInline: 'clamp(20px, 3vw, 64px)',
+              paddingTop: 20,
+            }}
+          >
+            {/* 顶部信息栏：与主舞台同宽对齐，副标题过长省略不换行 */}
+            <header className="flex items-center" style={{ gap: 20, minWidth: 0, paddingInline: 4 }}>
+              <span style={{ fontSize: 18, lineHeight: 1.5, color: 'var(--accent)', whiteSpace: 'nowrap', flexShrink: 0 }}>
                 {model.meta.subject}
                 {model.meta.grade ? `·${model.meta.grade}` : ''}
               </span>
@@ -508,7 +573,8 @@ export default function App() {
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
-                  maxWidth: 760,
+                  minWidth: 0,
+                  flexShrink: 1,
                 }}
               >
                 {model.meta.title}
@@ -519,53 +585,65 @@ export default function App() {
                   fontSize: 15,
                   lineHeight: 1.5,
                   color: 'var(--ink-2)',
-                  maxWidth: 620,
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
+                  minWidth: 0,
+                  flexShrink: 2,
+                  textAlign: 'right',
                 }}
               >
                 {model.caption.text}
               </p>
             </header>
 
-            <section className="card absolute overflow-hidden" style={{ left: 168, top: 135, width: 1584, height: stageH }} data-stage-card>
-              <RailSlotProvider value={questionCard}>
-                <meta.Stage model={model} state={stageState} setState={setStageState} />
-              </RailSlotProvider>
-              <AnnotationLayer ref={annotationRef} active={annotating} color={penColor} />
-            </section>
+            {/* 主舞台：等比例适配容器（内部 1584×stageH 设计稿始终完整可见） */}
+            <div style={{ flex: 1, minHeight: 0, marginTop: 14, display: 'flex', minWidth: 0 }}>
+              <StageFit designW={1584} designH={stageH + (hasControls ? 95 : 0)}>
+                <section
+                  className="card overflow-hidden"
+                  style={{ width: 1584, height: stageH, position: 'relative', flex: 'none' }}
+                  data-stage-card
+                >
+                  <RailSlotProvider value={questionCard}>
+                    <meta.Stage model={model} state={stageState} setState={setStageState} />
+                  </RailSlotProvider>
+                  <AnnotationLayer ref={annotationRef} active={annotating} color={penColor} />
+                </section>
+                {hasControls && (
+                  <div
+                    className="flex items-center"
+                    style={{ width: 1584, height: 95, flex: 'none', borderTop: '1px solid var(--hairline)', paddingTop: 8 }}
+                  >
+                    <meta.Controls model={model} state={stageState} setState={setStageState} />
+                  </div>
+                )}
+              </StageFit>
+            </div>
 
-            {hasControls && (
-              <div
-                className="absolute flex items-center"
-                style={{ left: 168, top: 825, width: 1584, height: 95, borderTop: '1px solid var(--hairline)', paddingTop: 8 }}
-              >
-                <meta.Controls model={model} state={stageState} setState={setStageState} />
-              </div>
-            )}
-
-            <Dock
-              onBack={() => setView('home')}
-              prompt={dockPrompt}
-              onPromptChange={setDockPrompt}
-              onSubmit={() => runGenerate(dockPrompt, 'dock')}
-              onCancel={cancelGenerate}
-              busy={gen.busy && gen.from === 'dock'}
-              elapsed={gen.from === 'dock' ? gen.elapsed : 0}
-              anchor={anchor}
-              onAnchorChange={changeAnchor}
-              onToast={({ kind, text }) => notify(kind, text)}
-              onAnnotate={toggleAnnotate}
-              annotating={annotating}
-              penColor={penColor}
-              onPen={setPenColor}
-              onUndo={() => annotationRef.current?.undo()}
-              onClear={() => annotationRef.current?.clear()}
-              onReset={reset}
-              onPip={() => setPip((v) => !v)}
-              pip={pip}
-            />
+            <div style={{ paddingTop: 12, paddingBottom: 'clamp(14px, 2.4vh, 26px)', minWidth: 0 }}>
+              <Dock
+                onBack={() => setView('home')}
+                prompt={dockPrompt}
+                onPromptChange={setDockPrompt}
+                onSubmit={() => runGenerate(dockPrompt, 'dock')}
+                onCancel={cancelGenerate}
+                busy={gen.busy && gen.from === 'dock'}
+                elapsed={gen.from === 'dock' ? gen.elapsed : 0}
+                anchor={anchor}
+                onAnchorChange={changeAnchor}
+                onToast={({ kind, text }) => notify(kind, text)}
+                onAnnotate={toggleAnnotate}
+                annotating={annotating}
+                penColor={penColor}
+                onPen={setPenColor}
+                onUndo={() => annotationRef.current?.undo()}
+                onClear={() => annotationRef.current?.clear()}
+                onReset={reset}
+                onPip={() => setPip((v) => !v)}
+                pip={pip}
+              />
+            </div>
           </main>
         )}
 
@@ -580,8 +658,8 @@ export default function App() {
               data-pip
               className="lw-pop absolute overflow-hidden"
               style={{
-                right: 64,
-                bottom: 186,
+                right: 24,
+                bottom: 'clamp(104px, 12vh, 128px)',
                 width: previewW + 2,
                 height: 44 + previewH + 2,
                 borderRadius: 20,

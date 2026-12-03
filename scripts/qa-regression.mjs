@@ -157,9 +157,9 @@ const home = await J(`(() => {
   });
 })()`);
 assert(home.view === 'home', '默认进入首页', home.view);
-assert(home.sidebar && home.sidebar.w === 248, '首页左侧导航栏宽 248', home.sidebar);
+assert(home.sidebar && home.sidebar.w === 240, '首页左侧导航栏宽 240（贴边固定宽）', home.sidebar);
 assert(home.cards === 4, '首页 4 张推荐教具卡', home.cards);
-assert(home.prompt && home.prompt.w === 1440, '首页输入条宽 1440', home.prompt);
+assert(home.prompt && home.prompt.w > 800, '首页输入条随容器流式拉伸（>800）', home.prompt);
 assert(!home.dock, '首页不出现教具页 Dock', home.dock);
 
 /* ══════════ 1. 往返切页压力路径 ══════════ */
@@ -981,6 +981,77 @@ assert(iconGeo && iconGeo.bottomRayStroke !== 'none', '[对抗12] 6 点钟射线
 assert(iconGeo && iconGeo.sunViewBox === '0 0 24 24', '[对抗12] 太阳 viewBox 正确', iconGeo && iconGeo.sunViewBox);
 assert(iconGeo && !iconGeo.sunClipped && !iconGeo.moonClipped, '[对抗12] 太阳/月亮图标未被容器裁切', iconGeo);
 assert(iconGeo && iconGeo.moonPath >= 1 && iconGeo.moonStroke !== 'none', '[对抗12] 月亮图标描边正常（随 currentColor）', iconGeo && iconGeo.moonStroke);
+
+/* ══════════ 20. 对抗门禁：4 档分辨率全站布局（贴边 / 对称 / 不重叠） ══════════ */
+const VIEWPORTS = [
+  [1280, 800],
+  [1920, 1080],
+  [2560, 1440],
+  [3840, 2160],
+];
+const setViewport = async (w, h) => {
+  await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+  await sleep(220);
+};
+for (const [vw, vh] of VIEWPORTS) {
+  await goto(page, BASE, 1100);
+  await setViewport(vw, vh);
+  await sleep(380);
+  const home = await J(`(() => {
+    const sb = document.querySelector('[data-sidebar]').getBoundingClientRect();
+    const bar = document.querySelector('[data-prompt-bar=home]').getBoundingClientRect();
+    const cards = [...document.querySelectorAll('[data-showcase]')].map((e) => e.getBoundingClientRect());
+    return JSON.stringify({
+      innerW: window.innerWidth,
+      innerH: window.innerHeight,
+      scrollW: document.documentElement.scrollWidth,
+      sbLeft: +sb.left.toFixed(2),
+      sbTop: +sb.top.toFixed(2),
+      sbBottom: +sb.bottom.toFixed(2),
+      sym: +Math.abs((bar.left - sb.right) - (window.innerWidth - bar.right)).toFixed(2),
+      barVsC0: cards[0] ? +Math.abs(bar.left - cards[0].left).toFixed(2) : null,
+      barVsCn: cards.length ? +Math.abs(bar.right - cards[cards.length - 1].right).toFixed(2) : null,
+      barInView: bar.left >= sb.right - 1 && bar.right <= window.innerWidth + 1,
+    });
+  })()`);
+  assert(home.innerW === vw && home.innerH === vh, `[${vw}×${vh}] 视口覆盖已生效`, { w: home.innerW, h: home.innerH });
+  assert(home.scrollW <= home.innerW, `[${vw}×${vh}] 无全局水平溢出`, { scrollW: home.scrollW, innerW: home.innerW });
+  assert(home.sbLeft === 0, `[${vw}×${vh}] 侧边栏贴紧视口左边缘（left=0）`, home.sbLeft);
+  assert(home.sbTop === 0 && Math.abs(home.sbBottom - home.innerH) <= 1, `[${vw}×${vh}] 侧边栏上下贴边`, { top: home.sbTop, bottom: home.sbBottom, vh: home.innerH });
+  assert(home.sym <= 2, `[${vw}×${vh}] 首页输入框左右留白对称（≤2px）`, home.sym);
+  assert(home.barVsC0 <= 2 && home.barVsCn <= 2, `[${vw}×${vh}] 输入框与卡片网格左右对齐（≤2px）`, { l: home.barVsC0, r: home.barVsCn });
+  assert(home.barInView, `[${vw}×${vh}] 输入框在可视区内`, home.barInView);
+
+  await goto(page, `${BASE}?preset=sushi`, 1300);
+  await setViewport(vw, vh);
+  await sleep(420);
+  const teach = await J(`(() => {
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const stage = document.querySelector('[data-stage-card]').getBoundingClientRect();
+    const dock = document.querySelector('[data-dock]').getBoundingClientRect();
+    const header = document.querySelector('[data-view=teach] header').getBoundingClientRect();
+    const btns = [...document.querySelectorAll('[data-dock] button')].map((b) => b.getBoundingClientRect());
+    const off = btns.filter((b) => b.width < 4 || b.left < -0.5 || b.right > vw + 0.5 || b.top < 0 || b.bottom > vh + 0.5);
+    return JSON.stringify({
+      scrollW: document.documentElement.scrollWidth,
+      innerW: vw,
+      dockGap: +(dock.top - stage.bottom).toFixed(1),
+      headerDX: +Math.abs(header.left - stage.left).toFixed(2),
+      headerDR: +Math.abs(header.right - stage.right).toFixed(2),
+      offscreen: off.length,
+      stageH: +stage.height.toFixed(1),
+      dockBottom: +(vh - dock.bottom).toFixed(1),
+    });
+  })()`);
+  assert(teach.innerW === vw, `[${vw}×${vh}] 教具页视口覆盖已生效`, teach.innerW);
+  assert(teach.scrollW <= teach.innerW, `[${vw}×${vh}] 教具页无水平溢出`, teach.scrollW);
+  assert(teach.dockGap >= 8, `[${vw}×${vh}] 底部操作坞与主舞台不重叠（≥8px）`, teach.dockGap);
+  assert(teach.headerDX <= 2 && teach.headerDR <= 2, `[${vw}×${vh}] 顶栏与主舞台左右边缘对齐（≤2px）`, { l: teach.headerDX, r: teach.headerDR });
+  assert(teach.offscreen === 0, `[${vw}×${vh}] 操作坞按钮全部在可视区内`, teach.offscreen);
+  assert(teach.dockBottom >= 8, `[${vw}×${vh}] 操作坞贴底安全间距（≥8px）`, teach.dockBottom);
+}
+await setViewport(1920, 1080);
+await goto(page, BASE, 900);
 
 /* ══════════ 7. 全局溢出与日志 ══════════ */
 const sc = await globalScroll();

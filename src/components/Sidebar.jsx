@@ -2,8 +2,10 @@ import React from 'react';
 import { Logo, IconPlus, IconLibrary, IconHat, IconSun, IconMoon } from '../lib/icons.jsx';
 
 /**
- * 左侧固定导航栏（Figma 01：宽 248 / 发丝竖线 / 底部双主题胶囊）
- * 导航项与主题切换都做成 52px 高、12px 圆角的整块热区，远距可点。
+ * 左侧固定导航栏（全站贴边：宽 240，任意分辨率下 rect.left === 0）
+ *
+ * 流式布局：品牌区在顶、导航在中下（margin-top:auto）、主题分段控件贴底，
+ * 不再使用 1920 设计稿的绝对坐标，1280×800 到 3840×2160 都不会溢出。
  */
 
 const NAV = [
@@ -16,11 +18,20 @@ export default function Sidebar({ view, onNavigate, theme, onTheme, libraryCount
   return (
     <aside
       data-sidebar
-      className="relative shrink-0"
-      style={{ width: 248, background: 'var(--surface)', height: '100%' }}
+      style={{
+        width: 240,
+        flex: '0 0 240px',
+        height: '100%',
+        background: 'var(--surface)',
+        display: 'flex',
+        flexDirection: 'column',
+        padding: '32px 16px 20px',
+        borderRight: '1px solid var(--hairline)',
+        overflow: 'hidden',
+      }}
     >
       {/* 品牌区 */}
-      <div className="absolute flex flex-col gap-[14px]" style={{ left: 30, top: 41, width: 160 }}>
+      <div className="flex flex-col" style={{ paddingLeft: 14, gap: 14 }}>
         <div className="flex items-center gap-2">
           <Logo size={32} />
           <span style={{ fontSize: 20, fontWeight: 500, lineHeight: 1.5, color: 'var(--ink)', whiteSpace: 'nowrap' }}>灵境教具台</span>
@@ -38,8 +49,8 @@ export default function Sidebar({ view, onNavigate, theme, onTheme, libraryCount
         </span>
       </div>
 
-      {/* 主导航（锚定在大屏中下部，视觉重心不与品牌区抢） */}
-      <nav className="absolute flex flex-col gap-4" style={{ left: 16, top: 634, width: 216 }}>
+      {/* 主导航：贴着主题控件上方 */}
+      <nav className="flex flex-col gap-4" style={{ marginTop: 'auto', width: '100%' }}>
         {NAV.map(({ id, label, Icon }) => {
           const on = view === id;
           return (
@@ -67,8 +78,7 @@ export default function Sidebar({ view, onNavigate, theme, onTheme, libraryCount
       {/* 浅色 / 黑板：iOS 分段控件（底槽 + 白色滑块） */}
       <div
         data-theme-toggle
-        className="absolute"
-        style={{ left: 16, top: 899, width: 216, height: 52, borderRadius: 12, background: 'var(--subtle)' }}
+        style={{ position: 'relative', marginTop: 20, width: '100%', height: 52, borderRadius: 12, background: 'var(--subtle)' }}
       >
         <span
           aria-hidden="true"
@@ -76,12 +86,12 @@ export default function Sidebar({ view, onNavigate, theme, onTheme, libraryCount
           style={{
             left: 6,
             top: 6,
-            width: 102,
+            width: 'calc(50% - 6px)',
             height: 40,
             borderRadius: 8,
             background: 'var(--seg-knob)',
             boxShadow: 'var(--seg-knob-shadow)',
-            transform: theme === 'board' ? 'translateX(102px)' : 'translateX(0)',
+            transform: theme === 'board' ? 'translateX(100%)' : 'translateX(0)',
             transition: 'transform 320ms var(--ease-ios)',
           }}
         />
@@ -99,7 +109,12 @@ export default function Sidebar({ view, onNavigate, theme, onTheme, libraryCount
               aria-pressed={on}
               onClick={() => onTheme(v)}
               className="absolute flex items-center gap-2"
-              style={{ left: v === 'paper' ? 18 : 119, top: 12, width: 96, height: 28, color: on ? 'var(--ink)' : 'var(--ink-2)' }}
+              style={{
+                left: v === 'paper' ? 18 : 'calc(50% + 11px)',
+                top: 12,
+                height: 28,
+                color: on ? 'var(--ink)' : 'var(--ink-2)',
+              }}
             >
               <Icon size={24} />
               <span style={{ fontSize: 18, lineHeight: 1.5 }}>{label}</span>
@@ -107,9 +122,6 @@ export default function Sidebar({ view, onNavigate, theme, onTheme, libraryCount
           );
         })}
       </div>
-
-      {/* 右边界发丝线 */}
-      <span aria-hidden="true" className="absolute" style={{ right: 0, top: 0, bottom: 0, width: 1, background: 'var(--hairline)' }} />
     </aside>
   );
 }

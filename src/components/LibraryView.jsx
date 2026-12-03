@@ -94,8 +94,9 @@ export default function LibraryView({ items, onOpen, onRename, onDelete, onGoHom
   const loading = items === null;
 
   return (
-    <div className="relative" style={{ height: '100%' }}>
-      <div className="absolute" style={{ left: 112, top: 88 }}>
+    <div className="flex h-full flex-col" style={{ paddingInline: 'clamp(48px, 6vw, 140px)' }}>
+      <div className="mx-auto flex h-full w-full flex-col" style={{ maxWidth: 1680 }}>
+      <div style={{ paddingTop: 'clamp(28px, 6vh, 72px)' }}>
         <h1 style={{ margin: 0, fontSize: 32, fontWeight: 700, lineHeight: 1.35, color: 'var(--ink)' }}>
           我的教具库
           <span style={{ marginLeft: 12, fontSize: 16, fontWeight: 500, color: 'var(--ink-3)' }} data-library-count>
@@ -106,7 +107,7 @@ export default function LibraryView({ items, onOpen, onRename, onDelete, onGoHom
       </div>
 
       {!loading && list.length === 0 && (
-        <div className="absolute flex flex-col items-center justify-center" style={{ left: 112, top: 300, width: 1440, height: 420 }} data-library-empty>
+        <div className="flex flex-1 flex-col items-center justify-center" style={{ minHeight: 320 }} data-library-empty>
           <span className="flex items-center justify-center" style={{ width: 64, height: 64, borderRadius: 20, background: 'var(--subtle)', color: 'var(--ink-3)' }}>
             <Icon name="library" size={30} />
           </span>
@@ -123,15 +124,14 @@ export default function LibraryView({ items, onOpen, onRename, onDelete, onGoHom
         </div>
       )}
 
-      {/* 滚动容器外扩 20px：卡片视觉位置仍是 x=112 / y=220，
-          但容器多了 20px 内边距，贴边卡片的漫射投影不会被 overflow 隐式裁掉 */}
+      {/* 滚动区：自适应列数（280px 起），2K/4K 下卡片不被拉扁，1280 下不挤字 */}
       {list.length > 0 && (
         <div
-          className="lw-thin absolute overflow-y-auto"
-          style={{ left: 92, top: 200, width: 1494, height: 840, padding: 20, paddingRight: 34 }}
+          className="lw-thin overflow-y-auto"
+          style={{ flex: 1, minHeight: 0, marginTop: 28, paddingBottom: 32, paddingInline: 4 }}
           data-library-scroll
         >
-          <div className="grid" style={{ gridTemplateColumns: 'repeat(4, 342px)', gap: 24 }}>
+          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 24 }}>
             {list.map((it) => (
               <WidgetCard
                 key={it.id}
@@ -222,6 +222,7 @@ export default function LibraryView({ items, onOpen, onRename, onDelete, onGoHom
           </button>
         </div>
       </Dialog>
+      </div>
     </div>
   );
 }

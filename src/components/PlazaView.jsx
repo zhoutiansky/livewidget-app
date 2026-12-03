@@ -11,8 +11,9 @@ export default function PlazaView({ onOpen, theme = 'paper' }) {
   const items = group === '全部' ? PLAZA : PLAZA.filter((p) => p.group === group);
 
   return (
-    <div className="relative" style={{ height: '100%' }}>
-      <div className="absolute" style={{ left: 112, top: 88 }}>
+    <div className="flex h-full flex-col" style={{ paddingInline: 'clamp(48px, 6vw, 140px)' }}>
+      <div className="mx-auto flex h-full w-full flex-col" style={{ maxWidth: 1680 }}>
+      <div style={{ paddingTop: 'clamp(28px, 6vh, 72px)' }}>
         <h1 style={{ margin: 0, fontSize: 32, fontWeight: 700, lineHeight: 1.35, color: 'var(--ink)' }}>全学科广场</h1>
         <p style={{ margin: '10px 0 0', fontSize: 16, lineHeight: 1.6, color: 'var(--ink-2)' }}>
           精选示范教具，点开即用 · 不消耗任何模型额度
@@ -20,7 +21,7 @@ export default function PlazaView({ onOpen, theme = 'paper' }) {
       </div>
 
       {/* 学科筛选胶囊 */}
-      <div className="absolute flex items-center" style={{ left: 112, top: 196, gap: 10 }} role="tablist" aria-label="学科筛选">
+      <div className="flex flex-wrap items-center" style={{ marginTop: 24, gap: 10 }} role="tablist" aria-label="学科筛选">
         {PLAZA_GROUPS.map((g) => {
           const on = g === group;
           return (
@@ -51,13 +52,13 @@ export default function PlazaView({ onOpen, theme = 'paper' }) {
         })}
       </div>
 
-      {/* 与教具库一致：容器外扩 20px 承托外扩散的投影 */}
+      {/* 滚动区：自适应列数，与教具库一致 */}
       <div
-        className="lw-thin absolute overflow-y-auto"
-        style={{ left: 92, top: 252, width: 1494, height: 788, padding: 20, paddingRight: 34 }}
+        className="lw-thin overflow-y-auto"
+        style={{ flex: 1, minHeight: 0, marginTop: 24, paddingBottom: 32, paddingInline: 4 }}
         data-plaza-scroll
       >
-        <div className="grid" style={{ gridTemplateColumns: 'repeat(4, 342px)', gap: 24 }} data-plaza-grid>
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 24 }} data-plaza-grid>
           {items.map((p) => (
             <WidgetCard
               key={p.key}
@@ -74,6 +75,7 @@ export default function PlazaView({ onOpen, theme = 'paper' }) {
             />
           ))}
         </div>
+      </div>
       </div>
     </div>
   );
