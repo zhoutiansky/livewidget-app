@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## v1.1.0 · 灵境教具台 Windows 桌面正式版（2026-12-03）
+
+首个 Windows 桌面正式版：Electron 客户端直连线上生产服务，Web 端功能保持一致。
+
+### 新增
+
+- **Windows 桌面端**：Electron 打包，提供 NSIS 标准安装向导（可自定义安装目录、创建桌面快捷方式）、portable 免安装版与 zip 绿色免安装包；AI 生成、微调、语音转写直连生产端 `https://157826.xyz`
+- **教室大屏体验**：`F11` 一键全屏，麦克风权限自动放行，默认 1440×900 窗口（最小 1280×720）
+- **Dockerfile 构建优化**：构建阶段设置 `ELECTRON_SKIP_BINARY_DOWNLOAD=1`，runtime 阶段不包含 Electron / electron-builder，减少云端构建下载量与镜像体积
+- **路径兼容**：可执行文件与默认安装目录使用 ASCII `LiveWidget`；安装包 / 绿色包需放在纯 ASCII 路径，避免 NSIS 自解压与 Electron 启动异常
+
+> 详细实现记录见下方 Phase 3.1。
+
 ## Phase 3.1 · Windows 桌面端（2026-12-03）
 
 在 v1.0.0 Web 正式版基础上封装 Electron 客户端，前端零改动、接口直连线上生产服务。
