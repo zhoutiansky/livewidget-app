@@ -28,7 +28,8 @@
     "qa:round9": "node scripts/p9-shots.mjs",
     "qa:final": "node scripts/p10-shots.mjs",
     "qa:round10": "node scripts/p14-shots.mjs",
-    "verify:clean": "node scripts/verify-clean-room.mjs"
+    "verify:clean": "node scripts/verify-clean-room.mjs",
+    "qa:release": "node scripts/qa-regression.mjs && node scripts/verify-clean-room.mjs"
   },
   "dependencies": {
     "react": "18.3.1",
