@@ -11,7 +11,7 @@ import { IconArrowLeft, IconPencil, IconUndo, IconWindow } from '../lib/icons.js
  *    不做宽度动画（宽度动画会带动中间胶囊抖动）。
  */
 
-function CapButton({ icon, label, onClick, active, ariaLabel, testId, pad = 16, gap = 6 }) {
+function CapButton({ icon, label, onClick, active, ariaLabel, testId, pad = 'clamp(18px, 1.4vw, 24px)', gap = 8 }) {
   return (
     <button
       type="button"
@@ -157,7 +157,7 @@ export default function Dock({
     return () => clearTimeout(t);
   }, [annotating, barMounted]);
 
-  const Divider = () => <span aria-hidden="true" style={{ width: 1, height: 38, background: 'var(--hairline)', flexShrink: 0 }} />;
+  const Divider = () => <span aria-hidden="true" style={{ width: 1, height: 18, margin: 0, background: 'var(--hairline)', flexShrink: 0 }} />;
 
   return (
     <div
@@ -183,7 +183,15 @@ export default function Dock({
           className="lw-dock-btn flex shrink-0 items-center"
           style={{ height: 74, padding: 0, flexShrink: 0, whiteSpace: 'nowrap' }}
         >
-          <CapButton icon={<IconArrowLeft size={24} />} label={backLabel} onClick={onBack} ariaLabel={backLabel} testId="dock-back" pad={20} gap={8} />
+          <CapButton
+            icon={<IconArrowLeft size={24} />}
+            label={backLabel}
+            onClick={onBack}
+            ariaLabel={backLabel}
+            testId="dock-back"
+            pad="clamp(20px, 1.6vw, 28px)"
+            gap={8}
+          />
         </div>
 
         <PromptBar

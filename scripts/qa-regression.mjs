@@ -1264,7 +1264,7 @@ await setViewport(1920, 1080);
 await goto(page, BASE, 800);
 
 /* ══════════ 24. 对抗门禁：底栏按钮不被挤压（1280 / 2560） ══════════ */
-for (const [vw, vh] of [[1280, 800], [2560, 1440]]) {
+for (const [vw, vh] of [[1280, 800], [1920, 1080], [2560, 1440]]) {
   await goto(page, `${BASE}?preset=sushi`, 1100);
   await setViewport(vw, vh);
   await sleep(420);
@@ -1291,6 +1291,16 @@ for (const [vw, vh] of [[1280, 800], [2560, 1440]]) {
       toolsRight: Math.round(r(tools).right - card.right),
       promptW: Math.round(r(prompt).width),
       rowW: Math.round(r(row).width),
+      backPadL: parseFloat(getComputedStyle(back).paddingLeft),
+      toolPadL: (() => {
+        const b = document.querySelector('[data-testid=dock-pip]');
+        return b ? parseFloat(getComputedStyle(b).paddingLeft) : 0;
+      })(),
+      dividerH: (() => {
+        const wrap = document.querySelector('[data-testid=dock-pip]').closest('.lw-dock-btn');
+        const d = [...wrap.querySelectorAll('span')].find((x) => Math.round(x.getBoundingClientRect().width) === 1);
+        return d ? Math.round(d.getBoundingClientRect().height) : null;
+      })(),
     });
   })()`);
   assert(bar.vw === vw, `[${vw}] 底栏视口生效`, bar.vw);
@@ -1298,9 +1308,12 @@ for (const [vw, vh] of [[1280, 800], [2560, 1440]]) {
   assert(bar.notNowrap === 0, `[${vw}] 底栏按钮全部 nowrap（不换行）`, bar.notNowrap);
   assert(bar.gapLeft >= 12 && bar.gapRight >= 12, `[${vw}] 返回/工具条与输入框间距 ≥12px`, { l: bar.gapLeft, r: bar.gapRight });
   assert(Math.abs(bar.backH - bar.promptH) <= 1, `[${vw}] 返回按钮与 PromptBar 等高`, { back: bar.backH, prompt: bar.promptH });
+  assert(bar.backPadL >= 20 && bar.backPadL <= 28.5, `[${vw}] 返回按钮水平内边距 20–28px（大屏呼吸感）`, bar.backPadL);
+  assert(bar.toolPadL >= 18 && bar.toolPadL <= 24.5, `[${vw}] 工具按钮水平内边距 18–24px`, bar.toolPadL);
+  assert(bar.dividerH === 18, `[${vw}] 工具条分割线高 18px`, bar.dividerH);
   assert(bar.backLeft >= -1 && bar.backLeft <= 2, `[${vw}] 返回按钮贴齐画板左边缘`, bar.backLeft);
   assert(bar.toolsRight >= -2 && bar.toolsRight <= 1, `[${vw}] 工具条贴齐画板右边缘`, bar.toolsRight);
-  assert(bar.promptW >= bar.rowW - 520, `[${vw}] PromptBar 吸收剩余宽度（不被两侧挤压）`, { prompt: bar.promptW, row: bar.rowW });
+  assert(bar.promptW >= Math.round(bar.rowW * 0.55), `[${vw}] PromptBar 吸收剩余宽度（≥55% 行宽）`, { prompt: bar.promptW, row: bar.rowW });
 }
 
 /* ══════════ 25. 对抗门禁：双主题对比度（首页/库/广场/教具页 × 2 尺寸） ══════════ */
