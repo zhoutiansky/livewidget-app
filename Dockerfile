@@ -6,6 +6,9 @@ WORKDIR /app
 
 # 只复制依赖清单，命中缓存
 COPY package.json ./
+
+# 云端只构建 Web 前端，不需要 Electron 二进制（桌面端在本地打包），避免下载约 100MB+
+ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1
 RUN npm install --no-audit --no-fund
 
 # 复制源码与 Skill（skill/ 是仓库内自包含副本，服务端运行时会读它）
@@ -19,6 +22,7 @@ RUN npm run build
 
 # ─────────────────────────────────────────────
 # 阶段 2：运行时（只带 dist + 服务端 + skill）
+# 注意：不复制 node_modules，electron / electron-builder 等桌面构建依赖不会进入运行镜像
 # ─────────────────────────────────────────────
 FROM node:20-alpine AS runtime
 WORKDIR /app
