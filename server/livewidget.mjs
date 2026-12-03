@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { validateWidget } from '../../livewidget-pedagogy-skill/scripts/contract.mjs';
 import { dedupeById, resolveTree } from '../src/lib/graph.js';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { getLimiter } from './limits.mjs';
+import { getAsrLimiter, getLimiter } from './limits.mjs';
 import { getMetrics } from './metrics.mjs';
 
 const DEFAULTS = {
@@ -492,7 +492,13 @@ export function healthPayload({ env, root }) {
       metrics: true,
       limits: true,
     },
-    asr: { model: asrConfig(env).model, base: asrConfig(env).base.replace(/^https?:\/\//, ''), maxSeconds: MAX_SECONDS, maxBytes: MAX_AUDIO },
+    asr: {
+      model: asrConfig(env).model,
+      base: asrConfig(env).base.replace(/^https?:\/\//, ''),
+      maxSeconds: MAX_SECONDS,
+      maxBytes: MAX_AUDIO,
+      ratePerMin: getAsrLimiter(env).config.perMin,
+    },
     limits: limiter.config,
     usage: limiter.stats(),
     metrics: { jsonl: !!metrics.file, buffered: metrics.summary().total },
@@ -640,10 +646,15 @@ export async function handleAsr({ req, res, env }) {
   if (req.method !== 'POST') return send(res, 405, { ok: false, code: 'METHOD', message: '只接受 POST' });
 
   const ip = clientIp(req);
-  const gate = getLimiter(env).check(ip);
+  /* ASR 用独立配额（默认 30/min），避免边说边传触发生成接口的 6/min */
+  const gate = getAsrLimiter(env).check(ip);
   if (!gate.ok) {
     if (gate.retryAfter) res.setHeader('Retry-After', String(gate.retryAfter));
-    return send(res, 429, { ok: false, code: gate.code, message: gate.message, retryAfter: gate.retryAfter || null });
+    const msg =
+      gate.code === 'RATE_LIMIT'
+        ? `语音识别请求有点密集（每分钟上限 ${getAsrLimiter(env).config.perMin} 次），等 ${gate.retryAfter || 1} 秒再试，也可以直接打字。`
+        : gate.message;
+    return send(res, 429, { ok: false, code: gate.code, message: msg, retryAfter: gate.retryAfter || null });
   }
 
   const cfg = asrConfig(env);

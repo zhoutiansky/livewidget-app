@@ -45,16 +45,19 @@ export default function PromptBar({
   const voice = useVoiceInput({
     transcriber: asrReady ? transcribeBlob : null,
     onText: React.useCallback(
-      (text) => {
+      (text, meta = {}) => {
         const base = baseRef.current || '';
         const sep = base && !/\s$/.test(base) ? ' ' : '';
-        onChange((base + sep + text).trim());
+        // 边说边出字：用当前累计识别结果替换上次预览，避免重复叠加
+        onChange((base + sep + String(text || '')).trim());
+        if (meta.final) baseRef.current = (base + sep + String(text || '')).trim();
       },
       [onChange],
     ),
     onError: React.useCallback(({ message }) => onToast?.({ kind: 'error', text: message }), [onToast]),
     onStateChange: React.useCallback(
       (state) => {
+        if (state === 'transcribing') onToast?.({ kind: 'ok', text: '识别中…' });
         if (state === 'stopped') onToast?.({ kind: 'ok', text: '已结束语音输入' });
       },
       [onToast],

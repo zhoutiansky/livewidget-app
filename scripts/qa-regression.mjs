@@ -858,6 +858,101 @@ assert(sheetGeo !== null, '[对抗8] JSON 抽屉可打开');
 assert(sheetGeo && sheetGeo.drift <= 2, '[对抗8] JSON 抽屉水平居中（≤2px）', sheetGeo && sheetGeo.drift);
 assert(sheetGeo && sheetGeo.left >= 0 && sheetGeo.right <= sheetGeo.vw, '[对抗8] 抽屉不越出视口', sheetGeo);
 
+/* ══════════ 16. 对抗门禁：首页提示语与输入框同轴居中 ══════════ */
+await goto(page, BASE, 1400);
+const hintGeo = await J(`(() => {
+  const bar = document.querySelector('[data-prompt-bar=home]');
+  const hint = document.querySelector('[data-home-hint]');
+  if (!bar || !hint) return 'null';
+  const b = bar.getBoundingClientRect();
+  const h = hint.getBoundingClientRect();
+  return JSON.stringify({
+    drift: +Math.abs((b.left + b.right) / 2 - (h.left + h.right) / 2).toFixed(2),
+    barCenter: +((b.left + b.right) / 2).toFixed(1),
+    hintCenter: +((h.left + h.right) / 2).toFixed(1),
+  });
+})()`);
+assert(hintGeo !== null, '[对抗9] 首页输入框与提示语都存在');
+assert(hintGeo && hintGeo.drift <= 2, '[对抗9] 提示语与输入框中心偏差 ≤2px', hintGeo);
+
+/* ══════════ 17. 对抗门禁：小窗预览四边零留白 ══════════ */
+await goto(page, `${BASE}?preset=sushi`, 1300);
+await clickAt('[data-testid="dock-pip"]');
+await sleep(900);
+const pipGeo = await J(`(() => {
+  const box = document.querySelector('[data-pip-preview]');
+  const stage = document.querySelector('[data-pip-stage]');
+  const dock = document.querySelector('[data-dock]');
+  if (!box || !stage || !dock) return 'null';
+  const b = box.getBoundingClientRect();
+  const s = stage.getBoundingClientRect();
+  return JSON.stringify({
+    rightGap: +(b.right - s.right).toFixed(2),
+    bottomGap: +(b.bottom - s.bottom).toFixed(2),
+    widthDiff: +(b.width - s.width).toFixed(2),
+    dockGap: Math.round(dock.getBoundingClientRect().top - b.bottom),
+  });
+})()`);
+assert(pipGeo !== null, '[对抗10] 小窗预览容器与缩放舞台都存在');
+assert(pipGeo && Math.abs(pipGeo.rightGap) <= 2, '[对抗10] 小窗右边缘零留白（≤2px）', pipGeo && pipGeo.rightGap);
+assert(pipGeo && Math.abs(pipGeo.bottomGap) <= 2, '[对抗10] 小窗底边缘零留白（≤2px）', pipGeo && pipGeo.bottomGap);
+assert(pipGeo && pipGeo.dockGap >= 16, '[对抗10] 小窗仍在底栏上方（间距 ≥16px）', pipGeo && pipGeo.dockGap);
+await clickAt('[data-testid="dock-pip"]');
+await sleep(400);
+
+/* ══════════ 18. 对抗门禁：教具库缩略图真实加载 ══════════ */
+await goto(page, `${BASE}?preset=refraction`, 1500);
+await sleep(600);
+const thumbShot = await J(`(async () => {
+  if (typeof window.__LW_CAPTURE_THUMB__ !== 'function') return 'null';
+  const t = await window.__LW_CAPTURE_THUMB__();
+  return JSON.stringify({ has: !!t, prefix: t ? t.slice(0, 22) : null, len: t ? t.length : 0 });
+})()`);
+assert(thumbShot !== null, '[对抗11] 抓帧接口可用');
+assert(thumbShot && thumbShot.has && /^data:image\//.test(thumbShot.prefix), '[对抗11] 抓到非空缩略图（base64 编码）', thumbShot && thumbShot.prefix);
+
+const seeded = await J(`(async () => {
+  const t = await window.__LW_CAPTURE_THUMB__();
+  const widget = {
+    schemaVersion: '1.0',
+    template: 'InteractiveCanvasStage',
+    meta: { title: '缩略图门禁', subject: '物理', accent: 'indigo', grade: '初中' },
+    pedagogy: { keyPoint: '抓帧自检', misconceptions: ['无'], variables: ['无'] },
+    caption: { text: '抓帧自检', tone: 'insight' },
+    data: { kind: 'canvas', controls: [], readouts: [] },
+  };
+  const res = await window.__LW_LIBRARY__.upsert(widget, { thumb: t });
+  return JSON.stringify({ id: res && res.record && res.record.id, ok: !!t });
+})()`);
+assert(seeded && seeded.id, '[对抗11] 缩略图记录写入教具库');
+
+await goto(page, BASE, 1100);
+await clickAt('[data-nav="library"]');
+await sleep(1300);
+const libGeo = await J(`(() => {
+  const cards = [...document.querySelectorAll('[data-library-item]')];
+  const card = cards.find((el) => el.textContent.includes('缩略图门禁')) || cards[0];
+  if (!card) return 'null';
+  const img = card.querySelector('img');
+  return JSON.stringify({
+    found: !!card,
+    hasImg: !!img,
+    complete: img ? img.complete : null,
+    naturalWidth: img ? img.naturalWidth : 0,
+    src: img ? img.src.slice(0, 22) : null,
+  });
+})()`);
+assert(libGeo !== null, '[对抗11] 教具库卡片存在');
+assert(libGeo && libGeo.hasImg && libGeo.complete && libGeo.naturalWidth > 0, '[对抗11] 首张卡片缩略图真实加载（naturalWidth > 0）', libGeo);
+
+// 清理测试记录，保持教具库干净
+await J(`(async () => {
+  const list = await window.__LW_LIBRARY__.list();
+  const hit = (list || []).find((r) => r.title === '缩略图门禁');
+  if (hit) await window.__LW_LIBRARY__.remove(hit.id);
+  return '1';
+})()`);
+
 /* ══════════ 7. 全局溢出与日志 ══════════ */
 const sc = await globalScroll();
 assert(sc.sh === 1080, '页面无纵向溢出（scrollHeight = 1080）', sc);

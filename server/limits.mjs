@@ -122,6 +122,24 @@ export function createLimiter(env = process.env) {
   };
 }
 
+let asrSingleton = null;
+
+/** /api/asr 独立限流：实时增量转写会频繁调用，不能和生成共用 6/min 的额度 */
+export function getAsrLimiter(env = {}) {
+  if (!asrSingleton) {
+    asrSingleton = createLimiter({
+      RATE_PER_MIN: env.ASR_RATE_PER_MIN || 30,
+      RATE_PER_HOUR: env.ASR_RATE_PER_HOUR || 600,
+      DAILY_LIMIT: env.ASR_DAILY_LIMIT || 5000,
+    });
+  } else {
+    asrSingleton.config.perMin = num(env.ASR_RATE_PER_MIN, asrSingleton.config.perMin);
+    asrSingleton.config.perHour = num(env.ASR_RATE_PER_HOUR, asrSingleton.config.perHour);
+    asrSingleton.config.daily = num(env.ASR_DAILY_LIMIT, asrSingleton.config.daily);
+  }
+  return asrSingleton;
+}
+
 let singleton = null;
 /** 进程内单例：首次调用用合并后的 env 建表，之后只更新阈值 */
 export function getLimiter(env) {

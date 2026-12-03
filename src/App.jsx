@@ -124,25 +124,72 @@ export default function App() {
 
   const notify = (kind, text) => setToast({ kind, text: clampText(text) });
 
-  /** 抓一张当前舞台的轻量缩略图（仅 Canvas 引擎有真实像素可抓） */
-  const captureStageThumb = () => {
-    try {
-      const canvas = document.querySelector('[data-stage-card] canvas');
-      if (!canvas || !canvas.width || !canvas.height) return null;
-      const W = 310;
-      const H = 138;
-      const out = document.createElement('canvas');
-      out.width = W * 2;
-      out.height = H * 2;
-      const ctx = out.getContext('2d');
-      const scale = Math.max(out.width / canvas.width, out.height / canvas.height);
-      const dw = canvas.width * scale;
-      const dh = canvas.height * scale;
-      ctx.drawImage(canvas, (out.width - dw) / 2, (out.height - dh) / 2, dw, dh);
-      return out.toDataURL('image/webp', 0.65);
-    } catch {
-      return null;
+  /** 抓一张当前舞台的轻量缩略图：等真实首帧 + 像素校验，抓不到就返回 null 走结构预览 */
+  const captureStageThumb = async () => {
+    const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+    const hasInk = (canvas) => {
+      try {
+        const ctx = canvas.getContext('2d', { willReadFrequently: true }) || canvas.getContext('2d');
+        if (!ctx) return true;
+        const w = canvas.width;
+        const h = canvas.height;
+        const step = Math.max(1, Math.floor(Math.min(w, h) / 18));
+        for (let y = 0; y < h; y += step) {
+          for (let x = 0; x < w; x += step) {
+            if (ctx.getImageData(x, y, 1, 1).data[3] > 8) return true;
+          }
+        }
+        return false;
+      } catch {
+        return true; // 读不到像素就当作有内容，避免无限重试
+      }
+    };
+
+    // 至少等两帧，让 Stage 完成首帧绘制
+    await nextFrame();
+    await nextFrame();
+
+    const stage = document.querySelector('[data-stage-card]');
+    if (!stage) return null;
+
+    const canvas = stage.querySelector('canvas');
+    if (canvas && canvas.width && canvas.height) {
+      // 画布可能还没画上东西：最多重试 8 次（约 0.5s）
+      for (let i = 0; i < 8; i += 1) {
+        if (hasInk(canvas)) break;
+        await new Promise((r) => setTimeout(r, 60));
+        await nextFrame();
+      }
+      if (!hasInk(canvas)) return null; // 仍是空白 → 交给结构预览，绝不把透明图存进库
+      try {
+        const W = 310;
+        const H = 138;
+        const out = document.createElement('canvas');
+        out.width = W * 2;
+        out.height = H * 2;
+        const ctx = out.getContext('2d');
+        const scale = Math.max(out.width / canvas.width, out.height / canvas.height);
+        const dw = canvas.width * scale;
+        const dh = canvas.height * scale;
+        ctx.drawImage(canvas, (out.width - dw) / 2, (out.height - dh) / 2, dw, dh);
+        return out.toDataURL('image/webp', 0.65);
+      } catch {
+        return null;
+      }
     }
+
+    // SVG 引擎：序列化后经 encodeURIComponent 编码（btoa 遇到中文会抛异常 → 空图）
+    const svg = stage.querySelector('svg');
+    if (svg && svg.childElementCount > 0) {
+      try {
+        const markup = new XMLSerializer().serializeToString(svg);
+        if (!markup || markup.length < 120) return null;
+        return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
+      } catch {
+        return null;
+      }
+    }
+    return null;
   };
 
   React.useEffect(() => {
@@ -205,11 +252,9 @@ export default function App() {
   /** 打开教具后补抓缩略图（老记录没有 thumb 时自愈，不覆盖已有的） */
   const healThumb = (widget, existing) => {
     if (!widget || existing) return;
-    setTimeout(() => {
-      requestAnimationFrame(() => {
-        const thumb = captureStageThumb();
-        if (thumb) upsertWidget(widget, { thumb }).catch(() => {});
-      });
+    setTimeout(async () => {
+      const thumb = await captureStageThumb();
+      if (thumb) upsertWidget(widget, { thumb }).catch(() => {});
     }, 420);
   };
 
@@ -265,12 +310,10 @@ export default function App() {
       const repaired = (res.repairs || []).length;
       const ok = applyModel(res.widget, repaired ? `已为你生成交互教具（自动修复 ${repaired} 处格式）` : '已为你生成交互教具');
       if (ok) {
-        // 等舞台完成一帧渲染再抓帧，避免抓到白屏
-        setTimeout(() => {
-          requestAnimationFrame(() => {
-            const thumb = captureStageThumb();
-            upsertWidget(res.widget, { thumb }).catch(() => {});
-          });
+        // 等舞台真实完成首帧（captureStageThumb 内部再等两帧并做像素校验）
+        setTimeout(async () => {
+          const thumb = await captureStageThumb();
+          upsertWidget(res.widget, { thumb }).catch(() => {});
         }, 320);
       }
       if (ok && from === 'home') {
@@ -312,7 +355,10 @@ export default function App() {
       remove: removeLibraryItem,
       rename: renameLibraryItem,
       open: (widget) => openWidget(widget),
+      /* 自动化可直接驱动"抓帧"同一条代码路径做断言 */
+      captureThumb: () => captureStageThumb(),
     };
+    window.__LW_CAPTURE_THUMB__ = () => captureStageThumb();
   });
 
   /* 小窗：Web 端先做页内画中画；同时把标准入口暴露给后续 Electron 置顶窗 */
@@ -523,47 +569,55 @@ export default function App() {
           </main>
         )}
 
-        {view === 'teach' && pip && (
-          <div
-            data-pip
-            className="lw-pop absolute overflow-hidden"
-            style={{
-              right: 64,
-              bottom: 186,
-              width: 460,
-              height: 300,
-              borderRadius: 20,
-              background: 'var(--surface)',
-              boxShadow: 'var(--shadow-float)',
-              border: '1px solid var(--hairline)',
-            }}
-          >
-            <div className="flex items-center justify-between" style={{ height: 44, padding: '0 16px', borderBottom: '1px solid var(--hairline)' }}>
-              <span style={{ fontSize: 14, color: 'var(--ink-2)' }}>小窗预览 · {model.meta.title}</span>
-              <button type="button" onClick={() => setPip(false)} aria-label="关闭小窗" style={{ fontSize: 14, color: 'var(--ink-3)' }}>
-                关闭
-              </button>
-            </div>
-            <div style={{ position: 'relative', width: 458, height: 254, overflow: 'hidden' }}>
-              <div
-                style={{
-                  position: 'absolute',
-                  left: 0,
-                  top: 0,
-                  width: 1584,
-                  height: stageH,
-                  transform: `scale(${446 / 1584})`,
-                  transformOrigin: 'top left',
-                  pointerEvents: 'none',
-                }}
-              >
-                <div className="card" style={{ width: '100%', height: '100%', overflow: 'hidden' }}>
-                  <meta.Stage model={model} state={stageState} setState={() => {}} />
+        {view === 'teach' && pip && (() => {
+          /* 小窗内容区严格等于「舞台尺寸 × 精确缩放比」，四边零留白 */
+          const STAGE_W = 1584;
+          const previewW = 458;
+          const pipScale = previewW / STAGE_W;
+          const previewH = Math.round(stageH * pipScale);
+          return (
+            <div
+              data-pip
+              className="lw-pop absolute overflow-hidden"
+              style={{
+                right: 64,
+                bottom: 186,
+                width: previewW + 2,
+                height: 44 + previewH + 2,
+                borderRadius: 20,
+                background: 'var(--surface)',
+                boxShadow: 'var(--shadow-float)',
+                border: '1px solid var(--hairline)',
+              }}
+            >
+              <div className="flex items-center justify-between" style={{ height: 44, padding: '0 16px', borderBottom: '1px solid var(--hairline)' }}>
+                <span style={{ fontSize: 14, color: 'var(--ink-2)' }}>小窗预览 · {model.meta.title}</span>
+                <button type="button" onClick={() => setPip(false)} aria-label="关闭小窗" style={{ fontSize: 14, color: 'var(--ink-3)' }}>
+                  关闭
+                </button>
+              </div>
+              <div data-pip-preview style={{ position: 'relative', width: previewW, height: previewH, padding: 0, overflow: 'hidden' }}>
+                <div
+                  data-pip-stage
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    top: 0,
+                    width: STAGE_W,
+                    height: stageH,
+                    transform: `scale(${pipScale})`,
+                    transformOrigin: 'top left',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  <div className="card" style={{ width: '100%', height: '100%', overflow: 'hidden' }}>
+                    <meta.Stage model={model} state={stageState} setState={() => {}} />
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
 
         {sheet && (

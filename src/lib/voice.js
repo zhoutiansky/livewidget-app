@@ -15,6 +15,13 @@ import { apiUrl } from './api.js';
  *  5. 预留 `transcriber` 注入位：Phase 2 接云端 ASR 时，只需换掉 createRecognizer 的实现。
  */
 
+/* 静音自动停止（VAD）：有效说话 ≥0.6s 后，连续静音 1.5s 即自动收尾 */
+const VAD_ON = 0.02; // rms 阈值
+const VAD_MIN_SPEECH_MS = 600;
+const VAD_SILENCE_MS = 1500;
+const PARTIAL_EVERY_MS = 2500; // 边说边出字的增量上传间隔
+const ASR_BITS_PER_SECOND = 24000; // 单声道低码率：上传体积约为默认的 1/5
+
 const ERR_TEXT = {
   'not-allowed': '麦克风权限被拒绝，请在地址栏的站点设置里允许麦克风后重试',
   'service-not-allowed': '浏览器禁用了语音识别服务，请检查站点权限或换用 Edge',
@@ -86,6 +93,10 @@ export function useVoiceInput({ onText, onError, onStateChange, transcriber = nu
     const R = refs.current;
     cancelAnimationFrame(R.raf);
     R.raf = 0;
+    if (R.partialTimer) {
+      clearInterval(R.partialTimer);
+      R.partialTimer = 0;
+    }
     if (R.timer) {
       clearInterval(R.timer);
       R.timer = 0;
@@ -125,6 +136,10 @@ export function useVoiceInput({ onText, onError, onStateChange, transcriber = nu
       /* 云端 ASR：先收尾录音再释放麦克风，然后把整段音频送去转写 */
       const rec = R.recorder;
       R.recorder = null;
+      if (R.partialTimer) {
+        clearInterval(R.partialTimer);
+        R.partialTimer = 0;
+      }
       const spoken = R.startedAt ? (Date.now() - R.startedAt) / 1000 : 0;
       if (rec && transcriber && rec.state !== 'inactive') {
         try {
@@ -143,12 +158,14 @@ export function useVoiceInput({ onText, onError, onStateChange, transcriber = nu
               return reject(e);
             }
             const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+            emitState('transcribing');
             return resolve(transcriber(blob, { seconds: spoken }));
           };
           setTimeout(() => resolve(''), 8000);
         });
         job
           .then((text) => {
+            emitState('stopped');
             if (text) onText?.(String(text).trim(), { final: true });
             else onError?.({ code: 'asr', message: '这次没有听清，再说一次或直接打字输入' });
           })
@@ -184,6 +201,10 @@ export function useVoiceInput({ onText, onError, onStateChange, transcriber = nu
     },
     [releaseAudio],
   );
+
+  React.useEffect(() => {
+    refs.current.stopRef = stop;
+  }, [stop]);
 
   const start = React.useCallback(async () => {
     if (listening) return false;
@@ -225,6 +246,25 @@ export function useVoiceInput({ onText, onError, onStateChange, transcriber = nu
         // 感知尺度：人声 rms 常见 0.005~0.25，映射到 0~1
         const norm = Math.min(1, Math.max(0, (rms - 0.004) / 0.14));
         setLevel((prev) => prev * 0.55 + norm * 0.45);
+
+        /* VAD：有声音就不计时静音；连续静音够久且说过话 → 自动停止并转写 */
+        const cur = refs.current;
+        if (cur.recorder) {
+          const now = performance.now();
+          const dt = cur.lastTick ? Math.min(150, now - cur.lastTick) : 16;
+          cur.lastTick = now;
+          if (rms > VAD_ON) {
+            cur.speechMs = (cur.speechMs || 0) + dt;
+            cur.silenceMs = 0;
+          } else if ((cur.speechMs || 0) > 0) {
+            cur.silenceMs = (cur.silenceMs || 0) + dt;
+          }
+          if ((cur.speechMs || 0) >= VAD_MIN_SPEECH_MS && (cur.silenceMs || 0) >= VAD_SILENCE_MS) {
+            cur.speechMs = 0;
+            cur.silenceMs = 0;
+            cur.stopRef?.({ auto: true });
+          }
+        }
         refs.current.raf = requestAnimationFrame(tick);
       };
       tick();
@@ -233,13 +273,39 @@ export function useVoiceInput({ onText, onError, onStateChange, transcriber = nu
       if (transcriber && typeof MediaRecorder !== 'undefined') {
         try {
           const type = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '';
-          const rec = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream);
+          const opts = { audioBitsPerSecond: ASR_BITS_PER_SECOND };
+          if (type) opts.mimeType = type;
+          const rec = new MediaRecorder(stream, opts);
           rec.ondataavailable = (ev) => {
             if (ev.data && ev.data.size) refs.current.chunks.push(ev.data);
           };
           rec.start(400);
           R.recorder = rec;
           R.startedAt = Date.now();
+          R.speechMs = 0;
+          R.silenceMs = 0;
+          R.lastTick = performance.now();
+          R.sending = false;
+
+          /* 边说边出字：每 2.5s 把已录到的音频发一次，带并发锁不叠加 */
+          R.partialTimer = setInterval(() => {
+            const S = refs.current;
+            if (!S.recorder || S.sending) return;
+            const chunks = (S.chunks || []).slice();
+            if (!chunks.length) return;
+            const spoken = S.startedAt ? (Date.now() - S.startedAt) / 1000 : 0;
+            if (spoken < 1) return;
+            S.sending = true;
+            const blob = new Blob(chunks, { type: S.recorder.mimeType || 'audio/webm' });
+            Promise.resolve(transcriber(blob, { seconds: spoken, partial: true }))
+              .then((text) => {
+                if (text && S.recorder) onText?.(String(text).trim(), { final: false, partial: true });
+              })
+              .catch(() => {})
+              .finally(() => {
+                S.sending = false;
+              });
+          }, PARTIAL_EVERY_MS);
         } catch {
           R.recorder = null; // 录不了就回退浏览器识别
         }

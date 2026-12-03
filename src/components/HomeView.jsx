@@ -74,8 +74,8 @@ export default function HomeView({
         })}
       </div>
 
-      {/* 悬浮输入条 */}
-      <div className="absolute" style={{ left: 112, top: 877 }}>
+      {/* 悬浮输入条 + 下方引导语：同一个容器、同宽同轴，居中不受侧栏宽度影响 */}
+      <div className="absolute" style={{ left: 112, top: 877, width: 1440 }}>
         <PromptBar
           variant="home"
           value={prompt}
@@ -89,15 +89,20 @@ export default function HomeView({
           onToast={onToast}
           placeholder="输入想法，即刻生成教具"
         />
+        <p
+          data-home-hint
+          style={{
+            margin: '14px 0 0',
+            textAlign: 'center',
+            fontSize: 14,
+            lineHeight: 1.5,
+            color: 'var(--ink-2)',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          从一个问题开始，或选择上方教具直接探索
+        </p>
       </div>
-
-      {/* 居中引导语：对齐整页 1920 中线 */}
-      <p
-        className="absolute"
-        style={{ left: 712, top: 975, transform: 'translateX(-50%)', fontSize: 14, lineHeight: 1.5, color: 'var(--ink-2)', whiteSpace: 'nowrap', margin: 0 }}
-      >
-        从一个问题开始，或选择上方教具直接探索
-      </p>
     </div>
   );
 }
