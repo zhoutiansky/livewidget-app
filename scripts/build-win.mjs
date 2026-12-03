@@ -12,10 +12,13 @@
  * 国内网络：默认使用 npmmirror 的 Electron / electron-builder 二进制镜像。
  */
 
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT, buildDesktop, run } from './build-desktop.mjs';
+
+const VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
 
 const MIRRORS = {
   ELECTRON_MIRROR: 'https://npmmirror.com/mirrors/electron/',
@@ -59,6 +62,19 @@ function reportArtifacts() {
   if (artifacts.length < 3) {
     throw new Error(`release/ 下应产出 3 个产物（安装版 + 便携版 + 绿色 zip），实际 ${artifacts.length} 个`);
   }
+
+  // 生成 SHA256SUMS-<version>.txt（逐文件 64 位十六进制 + 文件名）
+  const sums = artifacts
+    .slice()
+    .sort((a, b) => a.file.localeCompare(b.file))
+    .map((item) => {
+      const hash = createHash('sha256').update(readFileSync(item.file)).digest('hex');
+      return `${hash}  ${item.file.split(/[\\/]/).pop()}`;
+    })
+    .join('\n');
+  const sumsPath = join(releaseDir, `SHA256SUMS-${VERSION}.txt`);
+  writeFileSync(sumsPath, sums + '\n', 'utf8');
+  console.log(`\n[win] 校验文件：${sumsPath}`);
 
   console.log('\n[win] 出包完成：');
   for (const item of artifacts.sort((a, b) => a.file.localeCompare(b.file))) {

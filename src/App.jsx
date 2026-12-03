@@ -720,7 +720,6 @@ export default function App() {
                 onSubmit={() => runGenerate(dockPrompt, 'dock', dockImage)}
                 image={dockImage}
                 onImageChange={setDockImage}
-                image={dockImage}
                 onCancel={cancelGenerate}
                 busy={gen.busy && gen.from === 'dock'}
                 elapsed={gen.from === 'dock' ? gen.elapsed : 0}
