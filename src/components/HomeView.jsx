@@ -36,9 +36,10 @@ export default function HomeView({
   const byKey = Object.fromEntries(PRESETS.map((p) => [p.key, p]));
 
   return (
-    <div className="flex h-full flex-col" style={{ paddingInline: 'clamp(48px, 6vw, 140px)' }}>
-      <div className="mx-auto flex h-full w-full flex-col" style={{ maxWidth: 1680 }}>
-        <div className="flex flex-col items-start" style={{ marginTop: 'clamp(36px, 9vh, 130px)', gap: 24 }}>
+    <div className="flex h-full flex-col" style={{ paddingInline: 'clamp(32px, 4vw, 64px)' }}>
+      {/* 不再限制最大宽度：随视口完整伸展，只保留固定左右安全边距 */}
+      <div className="flex w-full flex-col" style={{ margin: 'auto 0' }}>
+        <div className="flex flex-col items-start" style={{ gap: 24 }}>
           <span
             className="flex items-center gap-2"
             style={{ height: 36, padding: '6px 16px', borderRadius: 18, background: 'var(--surface)', boxShadow: 'var(--shadow-card)' }}
@@ -59,7 +60,7 @@ export default function HomeView({
           style={{
             gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
             gap: 24,
-            marginTop: 'clamp(28px, 6vh, 72px)',
+            marginTop: 'clamp(24px, 3.6vh, 48px)',
           }}
         >
           {HOME_CARDS.map((c) => {
@@ -82,7 +83,7 @@ export default function HomeView({
           })}
         </div>
 
-        <div style={{ marginTop: 'auto', paddingTop: 32, paddingBottom: 'clamp(18px, 4vh, 48px)' }}>
+        <div style={{ marginTop: 'clamp(24px, 3.6vh, 52px)', paddingBottom: 'clamp(12px, 2vh, 24px)' }}>
           <PromptBar
             variant="home"
             value={prompt}

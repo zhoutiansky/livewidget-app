@@ -50,8 +50,10 @@ function useFitScale() {
 }
 
 /** 把固定设计尺寸的舞台等比缩放并居中到可用区域（只缩放舞台，不缩放整页） */
-function StageFit({ designW, designH, children }) {
+function StageFit({ designW, designH, children, onScale }) {
   const ref = React.useRef(null);
+  const onScaleRef = React.useRef(onScale);
+  onScaleRef.current = onScale;
   const [box, setBox] = React.useState({ w: 0, h: 0 });
   React.useEffect(() => {
     const el = ref.current;
@@ -65,6 +67,7 @@ function StageFit({ designW, designH, children }) {
   }, []);
   const scale = box.w > 0 && box.h > 0 ? Math.min(box.w / designW, box.h / designH) : 1;
   React.useEffect(() => {
+    onScaleRef.current?.(scale);
     const t = requestAnimationFrame(() => window.dispatchEvent(new Event('lw:stage-scale')));
     return () => cancelAnimationFrame(t);
   }, [scale]);
@@ -286,22 +289,27 @@ export default function App() {
     if (!silent) setToast(null);
   };
 
+  const [entrySource, setEntrySource] = React.useState('home');
+  const [stageScale, setStageScale] = React.useState(1);
+
   const openPreset = (preset) => {
     loadPreset(preset);
+    setEntrySource('home');
     setView('teach');
   };
 
   /** 广场 / 教具库统一入口：校验 → 上屏 → 进教具页；本地打开不弹 Toast */
   /** 打开教具后补抓缩略图（老记录没有 thumb 时自愈，不覆盖已有的） */
-  const healThumb = (widget, existing) => {
-    if (!widget || existing) return;
+  const healThumb = (widget, existing, version) => {
+    // 已有 v2 真实抓帧就不再覆盖；旧记录打开后静默补抓回写
+    if (!widget || (existing && version >= 2)) return;
     setTimeout(async () => {
       const thumb = await captureStageThumb();
-      if (thumb) upsertWidget(widget, { thumb }).catch(() => {});
-    }, 420);
+      if (thumb) upsertWidget(widget, { thumb, thumbVersion: 2 }).catch(() => {});
+    }, 520);
   };
 
-  const openWidget = (widget) => {
+  const openWidget = (widget, source = 'home') => {
     if (!widget) return;
     const check = validateWidget(schema, widget);
     if (!check.ok) {
@@ -316,6 +324,7 @@ export default function App() {
     setAnnotating(false);
     setSheet(null);
     setToast(null);
+    setEntrySource(source === 'library' || source === 'plaza' ? source : 'home');
     setView('teach');
   };
 
@@ -356,10 +365,11 @@ export default function App() {
         // 等舞台真实完成首帧（captureStageThumb 内部再等两帧并做像素校验）
         setTimeout(async () => {
           const thumb = await captureStageThumb();
-          upsertWidget(res.widget, { thumb }).catch(() => {});
+          upsertWidget(res.widget, { thumb, thumbVersion: 2 }).catch(() => {});
         }, 320);
       }
       if (ok && from === 'home') {
+        setEntrySource('home');
         setView('teach');
         setHomePrompt('');
       }
@@ -402,6 +412,7 @@ export default function App() {
       captureThumb: () => captureStageThumb(),
     };
     window.__LW_CAPTURE_THUMB__ = () => captureStageThumb();
+    window.__LW_MODEL__ = () => model;
   });
 
   /* 小窗：Web 端先做页内画中画；同时把标准入口暴露给后续 Electron 置顶窗 */
@@ -525,8 +536,8 @@ export default function App() {
             <LibraryView
               items={library}
               onOpen={(rec) => {
-                openWidget(rec.widget);
-                healThumb(rec.widget, rec.thumb);
+                openWidget(rec.widget, 'library');
+                healThumb(rec.widget, rec.thumb, rec.thumbVersion);
               }}
               onRename={(rec, title) => renameLibraryItem(rec.id, title)}
               onDelete={(rec) => removeLibraryItem(rec.id)}
@@ -538,7 +549,7 @@ export default function App() {
 
         {view === 'plaza' && (
           <main key="plaza" className="lw-view relative min-w-0 flex-1" data-view="plaza">
-            <PlazaView onOpen={(w) => openWidget(w)} theme={theme} />
+            <PlazaView onOpen={(w) => openWidget(w, 'plaza')} theme={theme} />
           </main>
         )}
 
@@ -599,7 +610,7 @@ export default function App() {
 
             {/* 主舞台：等比例适配容器（内部 1584×stageH 设计稿始终完整可见） */}
             <div style={{ flex: 1, minHeight: 0, marginTop: 14, display: 'flex', minWidth: 0 }}>
-              <StageFit designW={1584} designH={stageH + (hasControls ? 95 : 0)}>
+              <StageFit designW={1584} designH={stageH + (hasControls ? 95 : 0)} onScale={setStageScale}>
                 <section
                   className="card overflow-hidden"
                   style={{ width: 1584, height: stageH, position: 'relative', flex: 'none' }}
@@ -621,9 +632,11 @@ export default function App() {
               </StageFit>
             </div>
 
-            <div style={{ paddingTop: 12, paddingBottom: 'clamp(14px, 2.4vh, 26px)', minWidth: 0 }}>
+            <div style={{ paddingTop: 12, paddingBottom: 'clamp(14px, 2.4vh, 26px)', minWidth: 0, display: 'flex', justifyContent: 'center' }}>
+            <div style={{ width: Math.max(0, Math.round(1584 * stageScale)), maxWidth: '100%', minWidth: 0 }}>
               <Dock
-                onBack={() => setView('home')}
+                onBack={() => setView(entrySource)}
+                backLabel={entrySource === 'library' ? '返回教具库' : entrySource === 'plaza' ? '返回广场' : '返回首页'}
                 prompt={dockPrompt}
                 onPromptChange={setDockPrompt}
                 onSubmit={() => runGenerate(dockPrompt, 'dock')}
@@ -643,6 +656,7 @@ export default function App() {
                 onPip={() => setPip((v) => !v)}
                 pip={pip}
               />
+            </div>
             </div>
           </main>
         )}

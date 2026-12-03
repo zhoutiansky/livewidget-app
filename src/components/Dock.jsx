@@ -110,6 +110,7 @@ function AnnotationBar({ penColor, onPen, onUndo, onClear, onDone }) {
 
 export default function Dock({
   onBack,
+  backLabel = '返回首页',
   prompt,
   onPromptChange,
   onSubmit,
@@ -160,9 +161,8 @@ export default function Dock({
         style={{
           gridArea: '1 / 1',
           width: '100%',
-          maxWidth: 1582,
           minWidth: 0,
-          gap: 'clamp(12px, 1.4vw, 24px)',
+          gap: 12,
           opacity: annotating ? 0 : 1,
           transform: annotating ? 'translateY(10px) scale(0.97)' : 'translateY(0) scale(1)',
           transition: 'opacity 200ms var(--ease-ios), transform 240ms var(--ease-ios)',
@@ -171,7 +171,7 @@ export default function Dock({
         data-dock-row
       >
         <div className="lw-dock-btn flex shrink-0 items-center" style={{ height: 74, padding: '18px clamp(14px, 1.2vw, 24px)' }}>
-          <CapButton icon={<IconArrowLeft size={24} />} label="返回首页" onClick={onBack} ariaLabel="返回首页" testId="dock-back" />
+          <CapButton icon={<IconArrowLeft size={24} />} label={backLabel} onClick={onBack} ariaLabel={backLabel} testId="dock-back" />
         </div>
 
         <PromptBar

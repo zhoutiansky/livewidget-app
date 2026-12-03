@@ -911,7 +911,7 @@ const thumbShot = await J(`(async () => {
 assert(thumbShot !== null, '[对抗11] 抓帧接口可用');
 assert(thumbShot && thumbShot.has && /^data:image\//.test(thumbShot.prefix), '[对抗11] 抓到非空缩略图（base64 编码）', thumbShot && thumbShot.prefix);
 
-const seeded = await J(`(async () => {
+const seededLib = await J(`(async () => {
   const t = await window.__LW_CAPTURE_THUMB__();
   const widget = {
     schemaVersion: '1.0',
@@ -924,7 +924,7 @@ const seeded = await J(`(async () => {
   const res = await window.__LW_LIBRARY__.upsert(widget, { thumb: t });
   return JSON.stringify({ id: res && res.record && res.record.id, ok: !!t });
 })()`);
-assert(seeded && seeded.id, '[对抗11] 缩略图记录写入教具库');
+assert(seededLib && seededLib.id, '[对抗11] 缩略图记录写入教具库');
 
 await goto(page, BASE, 1100);
 await clickAt('[data-nav="library"]');
@@ -1052,6 +1052,111 @@ for (const [vw, vh] of VIEWPORTS) {
 }
 await setViewport(1920, 1080);
 await goto(page, BASE, 900);
+
+/* ══════════ 21. 对抗门禁：首页随屏伸展 + 底栏与画板同宽 + 来源返回文案 ══════════ */
+for (const [vw, vh] of [[1280, 800], [1920, 1080], [2560, 1440]]) {
+  await goto(page, BASE, 1000);
+  await setViewport(vw, vh);
+  await sleep(360);
+  const stretch = await J(`(() => {
+    const sb = document.querySelector('[data-sidebar]').getBoundingClientRect();
+    const bar = document.querySelector('[data-prompt-bar=home]').getBoundingClientRect();
+    const grid = document.querySelector('[data-home-grid]').getBoundingClientRect();
+    return JSON.stringify({
+      vw: window.innerWidth,
+      padL: Math.round(bar.left - sb.right),
+      padR: Math.round(window.innerWidth - bar.right),
+      gridW: Math.round(grid.width),
+      barVsGrid: +Math.max(Math.abs(bar.left - grid.left), Math.abs(bar.right - grid.right)).toFixed(2),
+    });
+  })()`);
+  assert(stretch.vw === vw, `[${vw}×${vh}] 视口覆盖生效`, stretch.vw);
+  assert(Math.abs(stretch.padL - stretch.padR) <= 2, `[${vw}×${vh}] 首页左右边距对称（≤2px）`, { l: stretch.padL, r: stretch.padR });
+  assert(stretch.gridW >= vw - 240 - 2 * 70, `[${vw}×${vh}] 首页内容随屏伸展（无 max-width 空荡）`, { grid: stretch.gridW, vw });
+  assert(stretch.barVsGrid <= 2, `[${vw}×${vh}] 输入框与卡片网格同宽（≤2px）`, stretch.barVsGrid);
+
+  await goto(page, `${BASE}?preset=sushi`, 1100);
+  await setViewport(vw, vh);
+  await sleep(420);
+  const dock = await J(`(() => {
+    const stage = document.querySelector('[data-stage-card]').getBoundingClientRect();
+    const row = document.querySelector('[data-dock-row]').getBoundingClientRect();
+    return JSON.stringify({
+      dL: +Math.abs(row.left - stage.left).toFixed(2),
+      dR: +Math.abs(row.right - stage.right).toFixed(2),
+      label: document.querySelector('[data-testid=dock-back]')?.getAttribute('aria-label'),
+    });
+  })()`);
+  assert(dock.dL <= 2 && dock.dR <= 2, `[${vw}×${vh}] 底栏与主画板左右像素级对齐（≤2px）`, dock);
+  assert(dock.label === '返回首页', `[${vw}×${vh}] 从首页进入时按钮为「返回首页」`, dock.label);
+}
+
+/* 从教具库进入：文案 + 实际返回 */
+await goto(page, BASE, 1000);
+await setViewport(1920, 1080);
+await sleep(300);
+const seededEntry = await J(`(async () => {
+  const w = window.__LW_MODEL__ && window.__LW_MODEL__();
+  if (!w) return 'null';
+  const thumb = await window.__LW_CAPTURE_THUMB__();
+  const res = await window.__LW_LIBRARY__.upsert(w, { thumb, thumbVersion: 2 });
+  window.__LW_SEED_TITLE__ = w.meta.title;
+  return JSON.stringify({ id: res?.record?.id || null, title: w.meta.title });
+})()`);
+assert(seededEntry && seededEntry.id, '[对抗14] 预置一条真实教具记录');
+
+await goto(page, BASE, 900);
+await setViewport(1920, 1080);
+await clickAt('[data-nav="library"]');
+await sleep(800);
+await evaluate(page, `(() => {
+  const title = (window.__LW_SEED_TITLE__ || '').trim();
+  const cards = [...document.querySelectorAll('[data-library-item]')];
+  const hit = cards.find((el) => title && el.textContent.includes(title)) || cards[0];
+  const b = hit && hit.querySelector('button');
+  if (b) b.click();
+  return '1';
+})()`);
+await sleep(900);
+const libEntry = await J(`(() => {
+  const b = document.querySelector('[data-testid=dock-back]');
+  return JSON.stringify({ view: document.querySelector('[data-view]')?.getAttribute('data-view'), label: b ? b.getAttribute('aria-label') : null });
+})()`);
+assert(libEntry.view === 'teach', '[对抗14] 从教具库可进入教具舞台', libEntry);
+assert(libEntry.label === '返回教具库', '[对抗14] 教具库进入时按钮文案为「返回教具库」', libEntry.label);
+
+await clickAt('[data-testid="dock-back"]');
+await sleep(700);
+const backView = await evaluate(page, "document.querySelector('[data-view]') && document.querySelector('[data-view]').getAttribute('data-view')");
+assert(backView === 'library', '[对抗14] 点「返回教具库」回到教具库', backView);
+const navOn = await J(`(() => { const b = document.querySelector('[data-nav=library]'); return JSON.stringify({ on: b ? b.getAttribute('data-on') : null }); })()`);
+assert(navOn.on === 'true', '[对抗14] 侧边栏「我的教具库」高亮', navOn.on);
+
+await J(`(async () => {
+  const list = await window.__LW_LIBRARY__.list();
+  const title = window.__LW_SEED_TITLE__ || '';
+  const hit = (list || []).find((r) => r.title === title);
+  if (hit) await window.__LW_LIBRARY__.remove(hit.id);
+  delete window.__LW_SEED_TITLE__;
+  return '1';
+})()`);
+
+/* 从广场进入：文案 */
+await goto(page, BASE, 900);
+await setViewport(1920, 1080);
+await clickAt('[data-nav="plaza"]');
+await sleep(700);
+await evaluate(page, `(() => { const b = document.querySelector('[data-plaza-item] button'); if (b) b.click(); return '1'; })()`);
+await sleep(900);
+const plazaLabel = await evaluate(page, "document.querySelector('[data-testid=dock-back]')?.getAttribute('aria-label')");
+assert(plazaLabel === '返回广场', '[对抗14] 广场进入时按钮文案为「返回广场」', plazaLabel);
+await clickAt('[data-testid="dock-back"]');
+await sleep(600);
+const plazaBack = await evaluate(page, "document.querySelector('[data-view]') && document.querySelector('[data-view]').getAttribute('data-view')");
+assert(plazaBack === 'plaza', '[对抗14] 点「返回广场」回到广场', plazaBack);
+
+await setViewport(1920, 1080);
+await goto(page, BASE, 800);
 
 /* ══════════ 7. 全局溢出与日志 ══════════ */
 const sc = await globalScroll();
