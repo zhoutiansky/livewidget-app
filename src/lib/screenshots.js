@@ -1,0 +1,93 @@
+/**
+ * 大屏相册 / 最近截屏数据源
+ *
+ * 解耦点：未来打包 APK 时，原生侧通过 `window.AndroidBridge.getRecentScreenshots(n)`
+ * 返回系统最近截图（数组或 JSON 字符串），Web/PC 环境自动回退到内置演示样图。
+ */
+
+const svg = (body) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="282" height="200" viewBox="0 0 282 200">${body}</svg>`,
+)}`;
+
+/* 三张视觉区分明显的学科样图：物理光学 / 数学函数 / 语文阅读 */
+export const DEMO_SHOTS = [
+  {
+    id: 'demo-physics',
+    name: '物理·光的折射',
+    dataUrl: svg(`
+      <rect width="282" height="200" fill="#eef4ff"/>
+      <text x="14" y="22" font-family="sans-serif" font-size="12" fill="#3b5bdb">物理 · 光学</text>
+      <rect x="0" y="96" width="282" height="104" fill="#dbeafe"/>
+      <line x1="0" y1="96" x2="282" y2="96" stroke="#64748b" stroke-width="2"/>
+      <path d="M100 20 L146 96" stroke="#e11d48" stroke-width="2.5"/>
+      <path d="M146 96 L196 172" stroke="#e11d48" stroke-width="2.5" stroke-dasharray="6 4"/>
+      <path d="M146 96 L206 40" stroke="#2563eb" stroke-width="2" stroke-dasharray="4 4"/>
+      <text x="150" y="120" font-family="sans-serif" font-size="11" fill="#334155">折射角 θ₂</text>
+      <text x="20" y="60" font-family="sans-serif" font-size="11" fill="#334155">入射角 θ₁</text>
+    `),
+  },
+  {
+    id: 'demo-math',
+    name: '数学·二次函数',
+    dataUrl: svg(`
+      <rect width="282" height="200" fill="#f7fbf7"/>
+      <text x="14" y="22" font-family="sans-serif" font-size="12" fill="#26734d">数学 · 函数</text>
+      <line x1="24" y1="150" x2="258" y2="150" stroke="#94a3b8" stroke-width="1.5"/>
+      <line x1="140" y1="40" x2="140" y2="182" stroke="#94a3b8" stroke-width="1.5"/>
+      <path d="M40 60 Q140 200 250 60" stroke="#16a34a" stroke-width="2.5" fill="none"/>
+      <circle cx="140" cy="150" r="4" fill="#16a34a"/>
+      <text x="150" y="168" font-family="sans-serif" font-size="11" fill="#334155">y = ax² + bx + c</text>
+      <text x="182" y="52" font-family="sans-serif" font-size="11" fill="#334155">顶点</text>
+    `),
+  },
+  {
+    id: 'demo-chinese',
+    name: '语文·阅读理解',
+    dataUrl: svg(`
+      <rect width="282" height="200" fill="#fdf8f3"/>
+      <text x="14" y="22" font-family="sans-serif" font-size="12" fill="#b45309">语文 · 阅读</text>
+      <g font-family="sans-serif" font-size="11" fill="#334155">
+        <text x="16" y="52">① 故人西辞黄鹤楼，烟花三月下扬州。</text>
+        <text x="16" y="74">② 孤帆远影碧空尽，唯见长江天际流。</text>
+        <text x="16" y="104">问：诗中“孤帆”表达了作者怎样的情感？</text>
+        <text x="16" y="126">答：____________________________________</text>
+      </g>
+      <path d="M16 142 h250" stroke="#e7d3bd" stroke-width="1" stroke-dasharray="4 4"/>
+      <text x="16" y="168" font-family="sans-serif" font-size="11" fill="#b45309">《黄鹤楼送孟浩然之广陵》</text>
+    `),
+  },
+];
+
+const normalize = (item, i) => {
+  if (!item) return null;
+  if (typeof item === 'string') {
+    const src = /^data:/.test(item) ? item : `data:image/png;base64,${item}`;
+    return { id: `native-${i}`, name: `系统截屏_0${i + 1}.png`, dataUrl: src };
+  }
+  return {
+    id: item.id || `native-${i}`,
+    name: item.name || item.label || `系统截屏_0${i + 1}.png`,
+    dataUrl: item.dataUrl || item.url || (item.base64 ? `data:image/png;base64,${item.base64}` : null),
+  };
+};
+
+/**
+ * 读取最近截屏：原生桥优先，Web/PC 回退内置样图。
+ * 永远 resolve，不抛错（相册是可选能力，不能阻断主控台）。
+ */
+export async function fetchRecentScreenshots(limit = 3) {
+  const bridge = typeof window !== 'undefined' ? window.AndroidBridge : null;
+  const fn = bridge && (bridge.getRecentScreenshots || bridge.getRecentScreenshot);
+  if (typeof fn === 'function') {
+    try {
+      const raw = await Promise.resolve(fn.call(bridge, limit));
+      const list = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      const normalized = (Array.isArray(list) ? list : []).map(normalize).filter((x) => x && x.dataUrl);
+      if (normalized.length) return normalized.slice(0, limit);
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.warn('[LiveWidget] 原生最近截屏读取失败，回退演示样图：', e?.message || e);
+    }
+  }
+  return DEMO_SHOTS.slice(0, limit);
+}

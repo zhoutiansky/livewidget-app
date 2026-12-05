@@ -1,5 +1,5 @@
 import React from 'react';
-import PromptBar from './PromptBar.jsx';
+import VoiceDock from './VoiceDock.jsx';
 import { IconArrowLeft, IconPencil, IconUndo, IconWindow } from '../lib/icons.jsx';
 
 /**
@@ -11,7 +11,7 @@ import { IconArrowLeft, IconPencil, IconUndo, IconWindow } from '../lib/icons.js
  *    不做宽度动画（宽度动画会带动中间胶囊抖动）。
  */
 
-function CapButton({ icon, label, onClick, active, ariaLabel, testId, pad = 'clamp(18px, 1.4vw, 24px)', gap = 8 }) {
+function CapButton({ icon, label, onClick, active, ariaLabel, testId, pad = 20, gap = 8 }) {
   return (
     <button
       type="button"
@@ -23,16 +23,18 @@ function CapButton({ icon, label, onClick, active, ariaLabel, testId, pad = 'cla
       className="lw-press flex items-center transition-colors"
       style={{
         color: active ? 'var(--accent)' : 'var(--ink-2)',
-        fontSize: 18,
-        lineHeight: 1.5,
+        fontSize: 16,
+        fontWeight: 500,
+        lineHeight: 1.2,
         whiteSpace: 'nowrap',
         flexShrink: 0,
         gap,
         paddingInline: pad,
-        height: 74,
+        height: 48,
+        borderRadius: 999,
       }}
     >
-      <span className="flex shrink-0 items-center justify-center" style={{ width: 24, height: 24 }}>{icon}</span>
+      <span className="flex shrink-0 items-center justify-center" style={{ width: 20, height: 20 }}>{icon}</span>
       <span style={{ whiteSpace: 'nowrap' }}>{label}</span>
     </button>
   );
@@ -161,6 +163,18 @@ export default function Dock({
 
   const Divider = () => <span aria-hidden="true" style={{ width: 1, height: 18, margin: 0, background: 'var(--hairline)', flexShrink: 0 }} />;
 
+  /* 左右两组工具胶囊：与中间 VoiceDock 同一套毛玻璃 + 阴影 + 48 高 */
+  const glassPill = {
+    height: 60,
+    padding: 6,
+    borderRadius: 999,
+    background: 'var(--vd-glass, rgba(255,255,255,0.82))',
+    border: '1px solid var(--vd-border, rgba(15,23,42,0.07))',
+    boxShadow: '0 8px 12px rgba(17,24,39,0.12)',
+    backdropFilter: 'blur(10px)',
+    WebkitBackdropFilter: 'blur(10px)',
+  };
+
   return (
     <div
       data-dock
@@ -172,8 +186,12 @@ export default function Dock({
         style={{
           gridArea: '1 / 1',
           width: '100%',
-          minWidth: 0,
-          gap: 16,
+          maxWidth: 1180,
+          margin: '0 auto',
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
+          alignItems: 'center',
+          columnGap: 24,
           opacity: annotating ? 0 : 1,
           transform: annotating ? 'translateY(10px) scale(0.97)' : 'translateY(0) scale(1)',
           transition: 'opacity 200ms var(--ease-ios), transform 240ms var(--ease-ios)',
@@ -182,45 +200,44 @@ export default function Dock({
         data-dock-row
       >
         <div
-          className="lw-dock-btn flex shrink-0 items-center"
-          style={{ height: 74, padding: 0, flexShrink: 0, whiteSpace: 'nowrap' }}
+          className="lw-dock-btn flex shrink-0 items-center justify-end"
+          style={{ padding: 0, justifySelf: 'end', whiteSpace: 'nowrap', ...glassPill }}
         >
           <CapButton
-            icon={<IconArrowLeft size={24} />}
+            icon={<IconArrowLeft size={20} />}
             label={backLabel}
             onClick={onBack}
             ariaLabel={backLabel}
             testId="dock-back"
-            pad="clamp(20px, 1.6vw, 28px)"
-            gap={8}
+            pad={16}
+            gap={6}
           />
         </div>
 
-        <PromptBar
-          variant="dock"
-          value={prompt}
-          onChange={onPromptChange}
-          onSubmit={onSubmit}
-          onCancel={onCancel}
-          busy={busy}
-          elapsed={elapsed}
-          anchor={anchor}
-          onAnchorChange={onAnchorChange}
-          onToast={onToast}
-          image={image}
-          onImageChange={onImageChange}
-          placeholder="输入想法来微调或重新生成教具"
-        />
+        {/* 中间：VoiceDock 保持自身紧凑宽度，只在其所在的中段居中，禁止 flex-1 拉伸 */}
+        <div className="flex min-w-0 items-center justify-center" style={{ justifySelf: 'center' }} data-dock-center>
+          <VoiceDock
+            pageMode="detail"
+            inline
+            anchor={anchor}
+            onAnchorChange={onAnchorChange}
+            onSubmit={onSubmit}
+            busy={busy}
+            onToast={onToast}
+            image={image}
+            onImageChange={onImageChange}
+          />
+        </div>
 
         <div
           className="lw-dock-btn flex shrink-0 items-center"
-          style={{ height: 74, padding: 0, gap: 0, flexShrink: 0, whiteSpace: 'nowrap' }}
+          style={{ padding: 0, gap: 0, justifySelf: 'start', whiteSpace: 'nowrap', ...glassPill }}
         >
-          <CapButton icon={<IconPencil size={24} />} label="批注" onClick={onAnnotate} active={annotating} ariaLabel="批注" testId="dock-annotate" />
+          <CapButton icon={<IconPencil size={20} />} label="批注" onClick={onAnnotate} active={annotating} ariaLabel="批注" testId="dock-annotate" />
           <Divider />
-          <CapButton icon={<IconUndo size={24} />} label="刷新" onClick={onReset} ariaLabel="重置教具状态" testId="dock-reset" />
+          <CapButton icon={<IconUndo size={20} />} label="刷新" onClick={onReset} ariaLabel="重置教具状态" testId="dock-reset" />
           <Divider />
-          <CapButton icon={<IconWindow size={24} />} label="小窗" onClick={onPip} active={pip} ariaLabel="小窗预览" testId="dock-pip" />
+          <CapButton icon={<IconWindow size={20} />} label="小窗" onClick={onPip} active={pip} ariaLabel="小窗预览" testId="dock-pip" />
         </div>
       </div>
 

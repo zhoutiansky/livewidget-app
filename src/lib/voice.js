@@ -19,7 +19,7 @@ import { apiUrl } from './api.js';
 const VAD_ON = 0.02; // rms 阈值
 const VAD_MIN_SPEECH_MS = 600;
 const VAD_SILENCE_MS = 1500;
-const PARTIAL_EVERY_MS = 2500; // 边说边出字的增量上传间隔
+const PARTIAL_EVERY_MS = 2000; // 边说边出字：每 2s 切片上传一次（国内网络不依赖 Web Speech）
 const ASR_BITS_PER_SECOND = 24000; // 单声道低码率：上传体积约为默认的 1/5
 
 const ERR_TEXT = {
@@ -279,7 +279,8 @@ export function useVoiceInput({ onText, onError, onStateChange, transcriber = nu
           rec.ondataavailable = (ev) => {
             if (ev.data && ev.data.size) refs.current.chunks.push(ev.data);
           };
-          rec.start(400);
+          /* 1s 一片：首片带容器头，后续追加；合并后的 Blob 才是完整可解码的音频 */
+          rec.start(1000);
           R.recorder = rec;
           R.startedAt = Date.now();
           R.speechMs = 0;
@@ -287,7 +288,8 @@ export function useVoiceInput({ onText, onError, onStateChange, transcriber = nu
           R.lastTick = performance.now();
           R.sending = false;
 
-          /* 边说边出字：每 2.5s 把已录到的音频发一次，带并发锁不叠加 */
+          /* 边说边出字：每 2s 把「累计的全部片段」合并成带完整文件头的 Blob 发一次，
+             用 sending 做并发锁，上一轮没返回就不再发，避免排队与重复上屏。 */
           R.partialTimer = setInterval(() => {
             const S = refs.current;
             if (!S.recorder || S.sending) return;

@@ -1,5 +1,5 @@
 import React from 'react';
-import PromptBar from './PromptBar.jsx';
+import VoiceDock from './VoiceDock.jsx';
 import WidgetCard from './WidgetCard.jsx';
 import { PRESETS } from '../lib/presets.js';
 import { IconSpark } from '../lib/icons.jsx';
@@ -40,12 +40,13 @@ export default function HomeView({
   return (
     <div
       className="flex h-full flex-col"
-      style={{ paddingInline: 'clamp(32px, 4vw, 64px)', paddingTop: 32, overflowY: 'auto' }}
+      data-home-scroll
+      style={{ paddingInline: 'clamp(32px, 4vw, 64px)', paddingTop: 32, paddingBottom: 'clamp(132px, 15vh, 172px)', overflowY: 'auto' }}
     >
       {/* 不再限制最大宽度：随视口完整伸展，只保留固定左右安全边距 */}
       <div
         className="flex w-full flex-col"
-        style={{ marginTop: 'auto', marginBottom: 'clamp(40px, 6vh, 72px)' }}
+        style={{ marginTop: 'auto', marginBottom: 'clamp(16px, 2vh, 28px)' }}
       >
         <div className="flex flex-col items-start" style={{ gap: 24 }}>
           <span
@@ -56,7 +57,7 @@ export default function HomeView({
             <span style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--ink-2)' }}>从灵感开始</span>
           </span>
           <div className="flex flex-col items-start" style={{ gap: 16 }}>
-            <h1 style={{ fontSize: 32, fontWeight: 700, lineHeight: 1.5, color: 'var(--ink)', margin: 0 }}>输入教学灵感，即刻生成互动教具</h1>
+            <h1 style={{ fontSize: 32, fontWeight: 700, lineHeight: 1.5, color: 'var(--ink)', margin: 0 }}>说出教学灵感，即刻生成互动教具</h1>
             <p style={{ fontSize: 18, lineHeight: 1.5, color: 'var(--ink-2)', margin: 0 }}>不止演示知识，让理解真实发生。</p>
           </div>
         </div>
@@ -91,36 +92,17 @@ export default function HomeView({
           })}
         </div>
 
-        <div style={{ marginTop: 'clamp(24px, 3.6vh, 52px)' }}>
-          <PromptBar
-            variant="home"
-            value={prompt}
-            onChange={onPromptChange}
-            onSubmit={onSubmit}
-            onCancel={onCancel}
-            busy={busy}
-            elapsed={elapsed}
-            anchor={anchor}
-            onAnchorChange={onAnchorChange}
-            onToast={onToast}
-            image={image}
-            onImageChange={onImageChange}
-            placeholder="输入想法，即刻生成教具"
-          />
-          <p
-            data-home-hint
-            style={{
-              margin: '14px 0 0',
-              textAlign: 'center',
-              fontSize: 14,
-              lineHeight: 1.5,
-              color: 'var(--ink-2)',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            从一个问题开始，或选择上方教具直接探索
-          </p>
-        </div>
+        <VoiceDock
+          pageMode="home"
+          centerIn="[data-home-scroll]"
+          anchor={anchor}
+          onAnchorChange={onAnchorChange}
+          onSubmit={onSubmit}
+          busy={busy}
+          onToast={onToast}
+          image={image}
+          onImageChange={onImageChange}
+        />
       </div>
     </div>
   );

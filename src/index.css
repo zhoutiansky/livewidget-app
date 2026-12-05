@@ -808,8 +808,13 @@ svg, .lw-node, .lw-node:focus, .lw-node:focus:not(:focus-visible) {
 /* ══════════════════════════════════════════════════════════════
    全局流体动效（零延迟按压 / 空间连续 / 尊重减弱动效）
 ══════════════════════════════════════════════════════════════ */
-.lw-press { transition: transform 100ms ease-out; }
-.lw-press:active { transform: scale(0.97); }
+.lw-press {
+  transition: transform 200ms cubic-bezier(0.32, 0.72, 0, 1), opacity 200ms cubic-bezier(0.32, 0.72, 0, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+.lw-press:active {
+  transform: scale(0.96);
+}
 
 @keyframes lw-view-in {
   from { opacity: 0; transform: translateY(10px) scale(0.985); }
@@ -1016,5 +1021,52 @@ svg, .lw-node, .lw-node:focus, .lw-node:focus:not(:focus-visible) {
   100% {
     opacity: 0;
     transform: translateY(-2px) scale(1);
+  }
+}
+
+
+/* ═════════ VoiceDock（v1.3 触控语音主控台）═════════ */
+:root {
+  --vd-glass: rgba(255, 255, 255, 0.82);
+  --vd-card: #ffffff;
+  --vd-pill: #f3f4f6;
+  --vd-subtle: #eef1f5;
+  --vd-ink: #111827;
+  --vd-ink-2: #525b6b;
+  --vd-muted: #94a3b8;
+  --vd-border: rgba(15, 23, 42, 0.07);
+  --vd-accent: #5b5ce6;
+  --vd-accent-weak: rgba(91, 92, 230, 0.05);
+  --vd-brand: #111827;
+  --vd-on-brand: #ffffff;
+}
+[data-theme='board'] {
+  --vd-glass: rgba(29, 32, 38, 0.86);
+  --vd-card: #1d2026;
+  --vd-pill: #262a33;
+  --vd-subtle: #2a2f38;
+  --vd-ink: #f3f4f6;
+  --vd-ink-2: #b7bfcc;
+  --vd-muted: #8b94a3;
+  --vd-border: rgba(255, 255, 255, 0.1);
+  --vd-accent: #9a9bf7;
+  --vd-accent-weak: rgba(154, 155, 247, 0.12);
+  --vd-brand: #f3f4f6;
+  --vd-on-brand: #111827;
+}
+
+@keyframes lw-voice-breathe {
+  0%, 100% { transform: scaleY(0.72); }
+  50% { transform: scaleY(1.15); }
+}
+
+@keyframes lw-drawer-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }

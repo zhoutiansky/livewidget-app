@@ -594,7 +594,7 @@ export default function App() {
               onAnchorChange={changeAnchor}
               prompt={homePrompt}
               onPromptChange={setHomePrompt}
-              onSubmit={() => runGenerate(homePrompt, 'home', homeImage)}
+              onSubmit={(text) => runGenerate(text, 'home', homeImage)}
               image={homeImage}
               onImageChange={setHomeImage}
               onCancel={cancelGenerate}
@@ -717,7 +717,7 @@ export default function App() {
                 backLabel={entrySource === 'library' ? '返回教具库' : entrySource === 'plaza' ? '返回广场' : '返回首页'}
                 prompt={dockPrompt}
                 onPromptChange={setDockPrompt}
-                onSubmit={() => runGenerate(dockPrompt, 'dock', dockImage)}
+                onSubmit={(text) => runGenerate(text, 'dock', dockImage)}
                 image={dockImage}
                 onImageChange={setDockImage}
                 onCancel={cancelGenerate}
