@@ -187,7 +187,7 @@ export default function Dock({
         style={{
           gridArea: '1 / 1',
           width: '100%',
-          maxWidth: 1180,
+          maxWidth: 'min(1180px, calc(100vw - 32px))',
           margin: '0 auto',
           display: 'grid',
           gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',

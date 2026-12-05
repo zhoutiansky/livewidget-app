@@ -105,9 +105,14 @@ public class MainActivity extends BridgeActivity {
     private void setupWebViewBridge() {
         if (bridge == null || bridge.getWebView() == null) return;
 
-        bridge.getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
-        bridge.getWebView().getSettings().setJavaScriptEnabled(true);
-        bridge.getWebView().getSettings().setDomStorageEnabled(true);
+        android.webkit.WebSettings ws = bridge.getWebView().getSettings();
+        ws.setMediaPlaybackRequiresUserGesture(false);
+        ws.setJavaScriptEnabled(true);
+        ws.setDomStorageEnabled(true);
+        /* 高 DPI 大屏适配：按页面自身视口渲染，不把 1440 设计稿整体放大 */
+        ws.setUseWideViewPort(true);
+        ws.setLoadWithOverviewMode(true);
+        ws.setTextZoom(100);
 
         /* 继承 BridgeWebChromeClient：既放行麦克风，又保留文件选择（严禁裸 new WebChromeClient()） */
         bridge.getWebView().setWebChromeClient(new BridgeWebChromeClient(bridge) {
@@ -183,6 +188,8 @@ public class MainActivity extends BridgeActivity {
                 public void run() {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         try {
+                            if (isInPictureInPictureMode()) return;
+                            if (isFinishing() || isDestroyed()) return;
                             PictureInPictureParams params = new PictureInPictureParams.Builder()
                                 .setAspectRatio(new Rational(16, 9))
                                 .build();
