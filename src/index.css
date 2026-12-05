@@ -1060,6 +1060,42 @@ svg, .lw-node, .lw-node:focus, .lw-node:focus:not(:focus-visible) {
   50% { transform: scaleY(1.15); }
 }
 
+/* ═════════ 安卓高 DPI 紧凑模式（html.android-compact） ═════════
+   只影响安卓壳横屏窄视口：收窄侧栏、放宽首页纵向节奏、收紧底部主控台，
+   PC 端不会命中这些选择器。 */
+html.android-compact [data-sidebar] {
+  width: 204px !important;
+  flex: 0 0 204px !important;
+  padding-left: 12px !important;
+  padding-right: 12px !important;
+}
+
+/* 4 列在 960 逻辑宽下会把标题挤成省略号：紧凑模式改 2×2，标题完整显示 */
+html.android-compact [data-home-grid] {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 18px !important;
+}
+
+/* 首页纵向节奏：标题区与卡片区收紧，底部给快捷气泡留足呼吸 */
+html.android-compact [data-home-scroll] {
+  padding-top: 22px !important;
+  padding-bottom: 210px !important;
+  padding-inline: 24px !important;
+}
+html.android-compact [data-home-scroll] > div {
+  margin-bottom: 36px !important;
+}
+html.android-compact [data-home-scroll] h1 {
+  font-size: 26px !important;
+}
+
+/* 底部主控台与详情页底栏：整体等比收紧 15%，锚点保持在底部中心 */
+html.android-compact [data-voice-console],
+html.android-compact [data-dock-row] {
+  transform: scale(0.85);
+  transform-origin: bottom center;
+}
+
 @keyframes lw-drawer-up {
   from {
     opacity: 0;
