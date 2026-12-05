@@ -166,8 +166,8 @@ export default function Dock({
 
   /* 左右两组工具胶囊：与中间 VoiceDock 同一套毛玻璃 + 阴影 + 48 高 */
   const glassPill = {
-    height: 60,
-    padding: '0.375rem',
+    height: 76,
+    padding: '0.875rem',
     borderRadius: 999,
     background: 'var(--vd-glass, rgba(255,255,255,0.82))',
     border: '1px solid var(--vd-border, rgba(15,23,42,0.07))',
@@ -186,23 +186,22 @@ export default function Dock({
         minWidth: 0,
         paddingInline: '1rem',
         boxSizing: 'border-box',
-        display: 'grid',
-        placeItems: 'start center',
+        display: 'block',
       }}
     >
       {/* 三胶囊 */}
       <div
         className="flex items-center"
         style={{
-          gridArea: '1 / 1',
           width: '100%',
           maxWidth: 'min(73.75rem, calc(100vw - 2rem))',
           boxSizing: 'border-box',
           margin: '0 auto',
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
+          display: 'flex',
           alignItems: 'center',
-          columnGap: '1.5rem',
+          justifyContent: 'center',
+          flexWrap: 'nowrap',
+          gap: '1rem',
           opacity: annotating ? 0 : 1,
           transform: annotating ? 'translateY(10px) scale(0.97)' : 'translateY(0) scale(1)',
           transition: 'opacity 200ms var(--ease-ios), transform 240ms var(--ease-ios)',
@@ -212,7 +211,7 @@ export default function Dock({
       >
         <div
           className="lw-dock-btn flex shrink-0 items-center justify-end"
-          style={{ padding: 0, justifySelf: 'end', whiteSpace: 'nowrap', ...glassPill }}
+          style={{ padding: 0, whiteSpace: 'nowrap', ...glassPill }}
         >
           <CapButton
             icon={<IconArrowLeft size={20} />}
@@ -226,7 +225,7 @@ export default function Dock({
         </div>
 
         {/* 中间：VoiceDock 保持自身紧凑宽度，只在其所在的中段居中，禁止 flex-1 拉伸 */}
-        <div className="flex min-w-0 items-center justify-center" style={{ justifySelf: 'center' }} data-dock-center>
+        <div className="flex min-w-0 items-center justify-center" data-dock-center>
           <VoiceDock
             pageMode="detail"
             inline
@@ -243,7 +242,7 @@ export default function Dock({
 
         <div
           className="lw-dock-btn flex shrink-0 items-center"
-          style={{ padding: 0, gap: 0, justifySelf: 'start', whiteSpace: 'nowrap', ...glassPill }}
+          style={{ padding: 0, gap: 0, whiteSpace: 'nowrap', ...glassPill }}
         >
           <CapButton icon={<IconPencil size={20} />} label="批注" onClick={onAnnotate} active={annotating} ariaLabel="批注" testId="dock-annotate" />
           <Divider />
