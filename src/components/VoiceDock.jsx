@@ -809,7 +809,7 @@ export default function VoiceDock({
               right: 'auto',
               boxSizing: 'border-box',
               bottom: 24,
-              zIndex: 60,
+              zIndex: 40,
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',

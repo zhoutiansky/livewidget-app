@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 
 /**
  * 「正在生成」浮层 · 单层 SVG 渐变弧环
@@ -45,7 +46,7 @@ export default function GenerationOverlay({ prompt, leaving = false, onCancel })
   const ss = String(Math.floor(t % 60)).padStart(2, '0');
   const deep = t >= 18;
 
-  return (
+  const overlay = (
     <div
       data-generation-overlay
       data-leaving={leaving ? 'true' : 'false'}
@@ -53,7 +54,7 @@ export default function GenerationOverlay({ prompt, leaving = false, onCancel })
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 100,
+        zIndex: 9999,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -126,4 +127,7 @@ export default function GenerationOverlay({ prompt, leaving = false, onCancel })
       </div>
     </div>
   );
+
+  /* 挂到 body：父容器若有 transform/filter/overflow 会形成层叠上下文，z-index 再大也压不过 VoiceDock */
+  return typeof document === 'undefined' ? overlay : createPortal(overlay, document.body);
 }
