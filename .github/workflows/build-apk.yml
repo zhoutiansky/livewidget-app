@@ -24,8 +24,8 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      # ubuntu-latest 自带 Android SDK（ANDROID_HOME / ANDROID_SDK_ROOT 已预设），
+      # 不再使用 android-actions/setup-android@v3（它会尝试安装已废弃的 'tools' 包而失败）
 
       # 必须 npm ci：Gradle 通过 node_modules/@capacitor/android 找到原生库
       - name: Install dependencies
@@ -37,11 +37,19 @@ jobs:
       - name: Sync Capacitor (web → android)
         run: npx cap copy android
 
+      - name: Show Android SDK info
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          ls "$ANDROID_HOME/platforms" || true
+          ls "$ANDROID_HOME/build-tools" || true
+          java -version
+
       - name: Gradle build (debug APK)
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Rename APK
         run: |
