@@ -1,7 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { useVoiceInput, cloudAsrReady, transcribeBlob, speechSupported } from '../lib/voice.js';
-import { fetchRecentScreenshots } from '../lib/screenshots.js';
+import { fetchRecentScreenshots, hasNativeBridge } from '../lib/screenshots.js';
 import { compressImage, isImageFile } from '../utils/imageCompress.js';
 import { GRADES, SUBJECTS_BY_GRADE, AUTO_ANCHOR } from '../lib/curriculum.js';
 
@@ -223,6 +223,7 @@ export default function VoiceDock({
   const [asrReady, setAsrReady] = React.useState(false);
   const [imageBusy, setImageBusy] = React.useState(false);
   const [recentShots, setRecentShots] = React.useState([]);
+  const [shotsNative, setShotsNative] = React.useState(false);
   const fileRef = React.useRef(null);
   const baseRef = React.useRef('');
   const rootRef = React.useRef(null);
@@ -291,6 +292,7 @@ export default function VoiceDock({
   /* 相册数据源：原生桥优先，Web 回退演示样图（异步、失败不阻断） */
   React.useEffect(() => {
     let alive = true;
+    setShotsNative(hasNativeBridge());
     fetchRecentScreenshots(3)
       .then((list) => alive && setRecentShots(list))
       .catch(() => alive && setRecentShots([]));
@@ -623,32 +625,10 @@ export default function VoiceDock({
                 overflow: 'hidden',
                 cursor: 'pointer',
                 background: 'var(--vd-subtle, #f7f8fa)',
-                display: 'flex',
-                flexDirection: 'column',
+                display: 'block',
               }}
             >
-              <img src={s.dataUrl} alt={s.name} style={{ width: '100%', flex: '1 1 auto', minHeight: 0, objectFit: 'cover', display: 'block' }} />
-              <span
-                data-voice-album-label
-                style={{
-                  flex: 1,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 12,
-                  lineHeight: 1.2,
-                  flex: '0 0 26px',
-                  color: 'var(--vd-ink-2, #525b6b)',
-                  background: 'var(--vd-card, #fff)',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  maxWidth: '100%',
-                  padding: '0 6px',
-                }}
-              >
-                {s.name}
-              </span>
+              <img src={s.dataUrl} alt={s.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
               {on ? (
                 <span
                   style={{
@@ -671,6 +651,25 @@ export default function VoiceDock({
             </button>
           );
         })}
+
+        {shotsNative && recentShots.length === 0 ? (
+          <div
+            data-voice-album-empty
+            className="flex items-center justify-center text-center"
+            style={{
+              width: '100%',
+              height: 108,
+              borderRadius: 12,
+              background: 'var(--vd-subtle, #f7f8fa)',
+              color: 'var(--vd-muted, #94a3b8)',
+              fontSize: 14,
+              lineHeight: 1.5,
+              padding: '0 12px',
+            }}
+          >
+            暂无最近截屏
+          </div>
+        ) : null}
 
         <button
           type="button"

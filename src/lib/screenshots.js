@@ -75,19 +75,28 @@ const normalize = (item, i) => {
  * 读取最近截屏：原生桥优先，Web/PC 回退内置样图。
  * 永远 resolve，不抛错（相册是可选能力，不能阻断主控台）。
  */
+/** 是否运行在带原生桥接的 APK 壳里 */
+export function hasNativeBridge() {
+  const bridge = typeof window !== 'undefined' ? window.AndroidBridge : null;
+  return !!bridge && (typeof bridge.getRecentScreenshots === 'function' || typeof bridge.getRecentScreenshot === 'function');
+}
+
 export async function fetchRecentScreenshots(limit = 3) {
   const bridge = typeof window !== 'undefined' ? window.AndroidBridge : null;
   const fn = bridge && (bridge.getRecentScreenshots || bridge.getRecentScreenshot);
   if (typeof fn === 'function') {
+    /* APK：严格只用真实结果。空数组 / 未授权也返回空，由 UI 展示「暂无最近截屏」，
+       绝不拿演示样图冒充用户相册。 */
     try {
       const raw = await Promise.resolve(fn.call(bridge, limit));
       const list = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      const normalized = (Array.isArray(list) ? list : []).map(normalize).filter((x) => x && x.dataUrl);
-      if (normalized.length) return normalized.slice(0, limit);
+      return (Array.isArray(list) ? list : []).map(normalize).filter((x) => x && x.dataUrl).slice(0, limit);
     } catch (e) {
       // eslint-disable-next-line no-console
-      console.warn('[LiveWidget] 原生最近截屏读取失败，回退演示样图：', e?.message || e);
+      console.warn('[LiveWidget] 原生最近截屏读取失败：', e?.message || e);
+      return [];
     }
   }
+  /* Web / Electron：演示样图，方便无图环境直接体验 */
   return DEMO_SHOTS.slice(0, limit);
 }
