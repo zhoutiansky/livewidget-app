@@ -418,7 +418,8 @@ export default function App() {
 
   /* ── 生成：首页与 Dock 共用一条链路（秒表 + 可中止 + 失败兜底） ── */
   const runGenerate = async (text, from, image = null, meta = null) => {
-    const shot = image || null;
+    /* meta.image 是「语音/快捷指令自动取到的相册图」，优先级高于外部传入的挂载态 */
+    const shot = (meta && meta.image) || image || null;
     // 只传图不写字：自动补全默认指令（前后端同一句话，API 直连也成立）
     const prompt = (text || '').trim() || (shot ? DEFAULT_IMAGE_PROMPT : '');
     if (!prompt) {

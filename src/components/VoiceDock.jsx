@@ -109,6 +109,15 @@ const EASE_IOS = 'cubic-bezier(0.32, 0.72, 0, 1)';
 /* 「重做/换题」类意图：命中即整体重新生成。
    注意不要收录「换成」这类宽泛词——「把这个换成变量」属于微调，
    而「换成另一道题」由「另一道」命中，语义不冲突。 */
+/* 「相册/截屏里的第 N 张」指代：返回 0/1/2，未命中返回 -1 */
+export function pickAlbumIndex(text) {
+  const s = String(text || '');
+  if (/第\s*[三3]\s*张/.test(s)) return 2;
+  if (/第\s*[二2]\s*张/.test(s)) return 1;
+  if (/(相册第\s*[一1]\s*张|第\s*[一1]\s*张\s*(照片|图片|图|截图|截屏)|最近\s*(一张|那张)\s*(照片|截图|截屏))/.test(s)) return 0;
+  return -1;
+}
+
 const REGEN_RE =
   /重新生成|重新做|重新出题|重新来|重做|重讲|再生成|做一个新|做个新|做一个新的|另做一个|换个|换一题|换一道|另一道|另一题|新建|新教具|换道题|换个题/;
 
@@ -206,7 +215,7 @@ export default function VoiceDock({
   onToast,
   examples = [
     { label: '试试说：演示光的折射', text: '演示光的折射' },
-    { label: '试试说：把相册第 1 张照片做成实验', text: '把相册第 1 张照片做成实验' },
+    { label: '试试说：把相册第 1 张照片做成教具', text: '把相册第 1 张照片做成教具' },
   ],
   placeholder = '正在聆听，请直接说出教学想法...',
   centerIn = null,
@@ -400,15 +409,25 @@ export default function VoiceDock({
   const submitLabel = home ? '立即生成' : effectiveIntent === 'regen' ? '重新生成' : '微调教具';
   const canSubmit = !!text.trim() && !busy;
 
-  const submit = () => {
+  const submit = async () => {
     if (!canSubmit) return;
-    voice.stop({ silent: true });
     const value = text.trim();
+    let shot = image;
+    /* 口述「相册第 1/2/3 张」但没手动挂图：先自动取图，再带上图片一起提交 */
+    if (!shot) {
+      const idx = pickAlbumIndex(value);
+      if (idx >= 0) {
+        shot = await getAlbumImageByIndex(idx);
+        if (!shot) return;
+        onImageChange?.(shot);
+      }
+    }
+    voice.stop({ silent: true });
     setOpen(false);
     setPaused(false);
     setText('');
     baseRef.current = '';
-    onSubmit?.(value, { intent: effectiveIntent, anchor: auto ? null : { grade, subject }, image });
+    onSubmit?.(value, { intent: effectiveIntent, anchor: auto ? null : { grade, subject }, image: shot });
   };
 
   /* ── 学科抽屉 ── */
@@ -455,6 +474,37 @@ export default function VoiceDock({
       toast(e.message || '图片处理失败', 'error');
     } finally {
       setImageBusy(false);
+    }
+  };
+
+  /**
+   * 按序号取相册图片（0 = 第 1 张）。
+   * APK：取原生桥接返回的真实最近截屏；Web：取相册抽屉里的真题样图。
+   * 取不到时给出提示并打开相册抽屉，绝不静默发空图请求。
+   */
+  const getAlbumImageByIndex = async (index = 0) => {
+    let list = recentShots;
+    if (!list.length) {
+      try {
+        list = await fetchRecentScreenshots(3);
+        setRecentShots(list);
+      } catch {
+        list = [];
+      }
+    }
+    const shot = list[index];
+    if (!shot) {
+      toast('未读取到相册截屏，请先截屏或手动导入', 'error');
+      setDrawer('album');
+      setDrawerOpen(true);
+      return null;
+    }
+    try {
+      const dataUrl = await assetToDataUrl(shot.dataUrl);
+      return { id: shot.id, dataUrl, width: 0, height: 0, bytes: 0, name: shot.name };
+    } catch {
+      toast('图片读取失败，请手动导入', 'error');
+      return null;
     }
   };
 
@@ -935,9 +985,16 @@ export default function VoiceDock({
             <button
               key={ex.label}
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 if (busy) return;
-                onSubmit?.(ex.text, { intent: 'regen', anchor: auto ? null : { grade, subject }, image });
+                let shot = image;
+                const idx = pickAlbumIndex(ex.text);
+                if (idx >= 0) {
+                  shot = await getAlbumImageByIndex(idx);
+                  if (!shot) return;
+                  onImageChange?.(shot);
+                }
+                onSubmit?.(ex.text, { intent: 'regen', anchor: auto ? null : { grade, subject }, image: shot });
               }}
               className="lw-press"
               style={{
