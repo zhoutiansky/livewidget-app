@@ -179,7 +179,16 @@ export default function Dock({
   return (
     <div
       data-dock
-      style={{ position: 'relative', width: '100%', minWidth: 0, display: 'grid', placeItems: 'start center' }}
+      style={{
+        position: 'relative',
+        width: '100%',
+        maxWidth: '100%',
+        minWidth: 0,
+        paddingInline: 16,
+        boxSizing: 'border-box',
+        display: 'grid',
+        placeItems: 'start center',
+      }}
     >
       {/* 三胶囊 */}
       <div
@@ -188,6 +197,7 @@ export default function Dock({
           gridArea: '1 / 1',
           width: '100%',
           maxWidth: 'min(1180px, calc(100vw - 32px))',
+          boxSizing: 'border-box',
           margin: '0 auto',
           display: 'grid',
           gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
