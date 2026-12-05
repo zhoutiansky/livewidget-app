@@ -19,8 +19,8 @@ import { apiUrl } from './api.js';
 const VAD_ON = 0.02; // rms 阈值
 const VAD_MIN_SPEECH_MS = 600;
 const VAD_SILENCE_MS = 1500;
-const PARTIAL_EVERY_MS = 1200; // 边说边出字：每 1.2s 用累计 Blob 上传一次（24kbps 纯人声，跨境也轻）
-const ASR_BITS_PER_SECOND = 24000; // 显式 24kbps 单声道：纯人声足够，体积约为默认的 1/5
+const PARTIAL_EVERY_MS = 800; // 边说边出字：每 0.8s 用累计 Blob 上传一次（16kbps 纯人声，跨境更轻）
+const ASR_BITS_PER_SECOND = 16000; // 显式 16kbps 单声道：纯人声足够清晰，体积约为默认的 1/8
 
 const ERR_TEXT = {
   'not-allowed': '麦克风权限被拒绝，请在地址栏的站点设置里允许麦克风后重试',
@@ -141,7 +141,9 @@ export function useVoiceInput({ onText, onError, onStateChange, transcriber = nu
         R.partialTimer = 0;
       }
       const spoken = R.startedAt ? (Date.now() - R.startedAt) / 1000 : 0;
-      if (rec && transcriber && rec.state !== 'inactive') {
+      /* 刚拿到过转写结果（<600ms）说明文字最新，直接提交，跳过冗余的末次整段上传 */
+      const fresh = R.lastPartialAt && Date.now() - R.lastPartialAt < 600;
+      if (rec && transcriber && !fresh && rec.state !== 'inactive') {
         try {
           rec.stop();
         } catch {
@@ -280,7 +282,7 @@ export function useVoiceInput({ onText, onError, onStateChange, transcriber = nu
             if (ev.data && ev.data.size) refs.current.chunks.push(ev.data);
           };
           /* 1s 一片：首片带容器头，后续追加；合并后的 Blob 才是完整可解码的音频 */
-          rec.start(1000);
+          rec.start(400);
           R.recorder = rec;
           R.startedAt = Date.now();
           R.speechMs = 0;
@@ -301,7 +303,10 @@ export function useVoiceInput({ onText, onError, onStateChange, transcriber = nu
             const blob = new Blob(chunks, { type: S.recorder.mimeType || 'audio/webm' });
             Promise.resolve(transcriber(blob, { seconds: spoken, partial: true }))
               .then((text) => {
-                if (text && S.recorder) onText?.(String(text).trim(), { final: false, partial: true });
+                if (text && S.recorder) {
+                  onText?.(String(text).trim(), { final: false, partial: true });
+                  S.lastPartialAt = Date.now();
+                }
               })
               .catch(() => {})
               .finally(() => {

@@ -224,6 +224,8 @@ export default function VoiceDock({
   const [imageBusy, setImageBusy] = React.useState(false);
   const [recentShots, setRecentShots] = React.useState([]);
   const [shotsNative, setShotsNative] = React.useState(false);
+  /* 第 4 格：本地导入的图片（原地替换掉虚线框，不新增卡片） */
+  const [localShot, setLocalShot] = React.useState(null);
   const fileRef = React.useRef(null);
   const baseRef = React.useRef('');
   const rootRef = React.useRef(null);
@@ -353,6 +355,8 @@ export default function VoiceDock({
   /* ── 语音：点一下开始 / 点声波暂停 ── */
   const startListening = async () => {
     if (busy || voice.listening) return;
+    /* 相册抽屉与语音浮层互斥：先收起抽屉，保留已选图片 */
+    setDrawerOpen(false);
     setOpen(true);
     setPaused(false);
     baseRef.current = '';
@@ -436,9 +440,9 @@ export default function VoiceDock({
       const shot = await compressImage(file);
       const name = `本地导入_${new Date().toTimeString().slice(0, 5).replace(':', '')}.png`;
       const entry = { ...shot, name, id: `local-${Date.now()}` };
+      /* 原地替换第 4 格：不新增卡片、不撑高面板 */
+      setLocalShot(entry);
       onImageChange?.(entry);
-      /* 即时回显：插到相册抽屉第 1 位，默认高亮选中 */
-      setRecentShots((prev) => [entry, ...prev.filter((x) => x.name !== entry.name)].slice(0, 8));
       toast(`已附原图 ${shot.width}×${shot.height}`);
     } catch (e) {
       toast(e.message || '图片处理失败', 'error');
@@ -675,6 +679,48 @@ export default function VoiceDock({
           </div>
         ) : null}
 
+        {localShot && image && image.id === localShot.id ? (
+          <button
+            type="button"
+            data-voice-album-item={localShot.name}
+            data-voice-album-local="true"
+            onClick={() => {
+              onImageChange?.(null);
+              setLocalShot(null);
+            }}
+            style={{
+              position: 'relative',
+              width: '100%',
+              height: 108,
+              padding: 0,
+              border: `2px solid ${ACCENT}`,
+              borderRadius: 12,
+              overflow: 'hidden',
+              cursor: 'pointer',
+              background: 'var(--vd-subtle, #f7f8fa)',
+              display: 'block',
+            }}
+          >
+            <img src={localShot.dataUrl} alt={localShot.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+            <span
+              style={{
+                position: 'absolute',
+                top: 6,
+                right: 6,
+                width: 20,
+                height: 20,
+                borderRadius: 999,
+                background: ACCENT,
+                color: '#fff',
+                display: 'grid',
+                placeItems: 'center',
+                fontSize: 12,
+              }}
+            >
+              ✓
+            </span>
+          </button>
+        ) : (
         <button
           type="button"
           data-voice-album-import
@@ -697,6 +743,7 @@ export default function VoiceDock({
           {ICON.plus(24)}
           <span>{imageBusy ? '处理中…' : '导入本地图片'}</span>
         </button>
+        )}
         <input
           ref={fileRef}
           type="file"
@@ -709,6 +756,54 @@ export default function VoiceDock({
             attachFile(f);
           }}
         />
+      </div>
+
+      <div
+        className="flex items-center justify-between"
+        style={{
+          padding: '16px 23px 20px',
+          borderTop: '1px solid var(--vd-border, rgba(15,23,42,0.07))',
+        }}
+      >
+        <button
+          type="button"
+          data-voice-album-cancel
+          onClick={() => {
+            onImageChange?.(null);
+            setLocalShot(null);
+            closeDrawer();
+          }}
+          className="lw-press flex items-center"
+          style={{ height: 48, padding: '0 12px', gap: 8, background: 'transparent', border: 'none', cursor: 'pointer', fontSize: 16, color: INK }}
+        >
+          {ICON.close(22)}
+          取消
+        </button>
+        <button
+          type="button"
+          data-voice-album-confirm
+          disabled={!image}
+          onClick={() => {
+            if (!image) return;
+            closeDrawer();
+            toast('已确认添加原图');
+          }}
+          className="lw-press flex items-center"
+          style={{
+            height: 48,
+            padding: '0 28px',
+            gap: 8,
+            borderRadius: 999,
+            border: 'none',
+            cursor: image ? 'pointer' : 'not-allowed',
+            background: image ? ACCENT : '#c7c9f2',
+            color: '#fff',
+            fontSize: 16,
+            fontWeight: 500,
+          }}
+        >
+          确认添加
+        </button>
       </div>
     </div>
   );
