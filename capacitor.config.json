@@ -1,0 +1,14 @@
+{
+  "appId": "xyz.livewidget.app",
+  "appName": "灵境教具台",
+  "webDir": "dist",
+  "server": {
+    "url": "https://157826.xyz",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}

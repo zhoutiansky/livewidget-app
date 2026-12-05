@@ -162,6 +162,16 @@ export default function App() {
   }, [pipWin]);
 
   const togglePip = React.useCallback(async () => {
+    /* 安卓壳：优先调用系统画中画（免悬浮窗权限），Web/Electron 走原逻辑 */
+    const nativeBridge = typeof window !== 'undefined' ? window.AndroidBridge : null;
+    if (nativeBridge && typeof nativeBridge.enterMiniWindow === 'function') {
+      try {
+        nativeBridge.enterMiniWindow();
+        return;
+      } catch {
+        /* 原生异常则继续走 Web 小窗 */
+      }
+    }
     if (pipWin) {
       closePip();
       return;

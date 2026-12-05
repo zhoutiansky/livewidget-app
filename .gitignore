@@ -24,3 +24,16 @@ data/
 *.log
 .DS_Store
 Thumbs.db
+
+# Android（Capacitor）：保留源码与 Gradle 配置，只忽略构建产物与本地 SDK 路径
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/capacitor-cordova-android-plugins/build/
+*.apk
+*.aab
+
+# Capacitor 拷贝进 android 的 web 产物（每次构建由 cap copy 生成）
+android/app/src/main/assets/public/

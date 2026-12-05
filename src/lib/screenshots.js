@@ -66,7 +66,7 @@ const normalize = (item, i) => {
   }
   return {
     id: item.id || `native-${i}`,
-    name: item.name || item.label || `系统截屏_0${i + 1}.png`,
+    name: item.name || item.title || item.label || `系统截屏_0${i + 1}.png`,
     dataUrl: item.dataUrl || item.url || (item.base64 ? `data:image/png;base64,${item.base64}` : null),
   };
 };
