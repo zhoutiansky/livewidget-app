@@ -866,6 +866,7 @@ export default function App() {
         {toast && (
           /* 全局 Toast：外层只负责"视口居中"，内层只负责自身透明度/位移，
              结构上杜绝 transform 覆盖导致整体偏移 */
+          createPortal(
           <div className="lw-toast-host" data-toast-host>
             <div
               data-toast
@@ -879,7 +880,9 @@ export default function App() {
             >
               {toast.text}
             </div>
-          </div>
+          </div>,
+          document.body,
+          )
         )}
       </div>
     </div>

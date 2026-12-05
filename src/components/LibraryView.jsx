@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import WidgetCard from './WidgetCard.jsx';
 import { timeAgo } from '../lib/storage.js';
 import { COVER_KEY_BY_TITLE } from '../lib/plaza.js';
@@ -68,8 +69,8 @@ function MiniButton({ label, onClick, children, danger }) {
 
 function Dialog({ open, title, children, onClose }) {
   if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center" style={{ background: 'rgba(15,23,42,0.28)' }} onClick={onClose}>
+  const ui = (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center" style={{ background: 'rgba(15,23,42,0.28)' }} onClick={onClose}>
       <div
         className="rounded-[20px]"
         style={{ width: 460, padding: '26px 28px', background: 'var(--surface)', boxShadow: '0 24px 80px rgba(15,23,42,0.24)' }}
@@ -83,6 +84,7 @@ function Dialog({ open, title, children, onClose }) {
       </div>
     </div>
   );
+  return typeof document === 'undefined' ? ui : createPortal(ui, document.body);
 }
 
 export default function LibraryView({ items, onOpen, onRename, onDelete, onGoHome, theme = 'paper' }) {

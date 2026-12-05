@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import schema from '../../skill/schema.json';
 import { validateWidget } from '../../skill/scripts/contract.mjs';
 import { generateWidget, offlineRoute } from '../lib/deepseek.js';
@@ -82,14 +83,14 @@ export default function Sheet({ kind, model, onClose, onApply, setToast, onLoadP
 
   const errStyle = { background: 'var(--warn-weak)', border: '1px solid var(--warn-line)', color: 'var(--warn)' };
 
-  return (
+  const sheetUi = (
     <>
-      <div className="absolute inset-0 z-30" style={{ background: 'rgba(15,23,42,0.28)' }} onClick={onClose} />
+      <div className="fixed inset-0 z-[9998]" style={{ background: 'rgba(15,23,42,0.28)' }} onClick={onClose} />
       {/* 居中交给外层 flex：内层只跑 rise 的 transform，
           否则 translateX(-50%) 会被动画的 transform 覆盖，面板整体右移出视口 */}
-      <div className="absolute inset-x-0 z-40 flex justify-center" style={{ bottom: 88, pointerEvents: 'none' }}>
+      <div className="fixed inset-x-0 z-[9999] flex justify-center" style={{ bottom: 88, pointerEvents: 'none' }}>
       <div
-        className="rise rounded-3xl"
+        className="rise rounded-3xl pointer-events-auto"
         style={{
           width: kind === 'json' ? 1180 : 900,
           pointerEvents: 'auto',
@@ -254,4 +255,6 @@ export default function Sheet({ kind, model, onClose, onApply, setToast, onLoadP
       </div>
     </>
   );
+
+  return typeof document === 'undefined' ? sheetUi : createPortal(sheetUi, document.body);
 }
