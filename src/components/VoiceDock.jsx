@@ -434,8 +434,12 @@ export default function VoiceDock({
     setImageBusy(true);
     try {
       const shot = await compressImage(file);
-      onImageChange?.(shot);
-      toast(`已选择 ${shot.width}×${shot.height} 图片`);
+      const name = `本地导入_${new Date().toTimeString().slice(0, 5).replace(':', '')}.png`;
+      const entry = { ...shot, name, id: `local-${Date.now()}` };
+      onImageChange?.(entry);
+      /* 即时回显：插到相册抽屉第 1 位，默认高亮选中 */
+      setRecentShots((prev) => [entry, ...prev.filter((x) => x.name !== entry.name)].slice(0, 8));
+      toast(`已附原图 ${shot.width}×${shot.height}`);
     } catch (e) {
       toast(e.message || '图片处理失败', 'error');
     } finally {
@@ -822,11 +826,11 @@ export default function VoiceDock({
         <div
           className="flex"
           data-voice-examples
-          data-hidden={layerOpen ? 'true' : 'false'}
+          data-hidden={layerOpen || !!image ? 'true' : 'false'}
           style={{
             gap: 12,
-            opacity: layerOpen ? 0 : 1,
-            pointerEvents: layerOpen ? 'none' : 'auto',
+            opacity: layerOpen || !!image ? 0 : 1,
+            pointerEvents: layerOpen || !!image ? 'none' : 'auto',
             transition: `opacity 200ms ${EASE_IOS}`,
           }}
         >
@@ -871,6 +875,44 @@ export default function VoiceDock({
       {albumP.mounted && drawer === 'album' ? (
         <div style={layerMotion(albumP.shown)} data-voice-layer="album">
           {albumDrawer}
+        </div>
+      ) : null}
+
+      {/* 已选原图：常驻缩略图胶囊（说话前就能确认挂载状态） */}
+      {image && !open && drawer !== 'album' ? (
+        <div
+          data-voice-attached-chip
+          className="lw-press flex items-center"
+          style={{
+            position: 'absolute',
+            bottom: 'calc(100% + 8px)',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            height: 36,
+            padding: '0 10px 0 6px',
+            gap: 8,
+            borderRadius: 999,
+            background: 'var(--vd-card, #fff)',
+            border: '1px solid var(--vd-border, rgba(15,23,42,0.07))',
+            boxShadow: '0 6px 16px rgba(15,23,42,0.10)',
+            fontSize: 13,
+            color: 'var(--vd-ink-2, #525b6b)',
+            whiteSpace: 'nowrap',
+            zIndex: 6,
+            pointerEvents: 'auto',
+          }}
+        >
+          <img src={image.dataUrl} alt="已附原图" style={{ width: 44, height: 24, objectFit: 'cover', borderRadius: 6, display: 'block' }} />
+          已附原图
+          <button
+            type="button"
+            data-voice-attached-remove
+            aria-label="移除已附原图"
+            onClick={() => onImageChange?.(null)}
+            style={{ width: 20, height: 20, display: 'grid', placeItems: 'center', background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--vd-muted, #94a3b8)', fontSize: 14, lineHeight: 1 }}
+          >
+            ×
+          </button>
         </div>
       ) : null}
 

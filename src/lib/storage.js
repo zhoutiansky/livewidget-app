@@ -78,7 +78,7 @@ export function coverOf(widget) {
   };
 }
 
-export function toRecord(widget, { source = 'generated', id, thumb = null, thumbVersion = 0 } = {}) {
+export function toRecord(widget, { source = 'generated', id, thumb = null, thumbVersion = 0, image = null } = {}) {
   const now = Date.now();
   return {
     id: id || uid(),
@@ -94,6 +94,9 @@ export function toRecord(widget, { source = 'generated', id, thumb = null, thumb
     thumb: thumb || null,
     /* 2 = 真实舞台抓帧；0/1 = 旧记录（打开时自动补抓回写） */
     thumbVersion: thumbVersion || 0,
+    /* 生成所依据的原题图片（dataURL）；再次打开时「查看完整原题」仍能置顶还原 */
+    image: image?.dataUrl || null,
+    imageName: image?.name || null,
     createdAt: now,
     updatedAt: now,
     widget,
@@ -121,6 +124,7 @@ export async function upsertWidget(widget, opts = {}) {
     id: hit?.id,
     thumb: opts.thumb || hit?.thumb || null,
     thumbVersion: opts.thumb ? opts.thumbVersion || 2 : hit?.thumbVersion || 0,
+    image: opts.image ?? hit?.image ?? null,
   });
   if (hit) record.createdAt = hit.createdAt;
   await tx('readwrite', (store) => {

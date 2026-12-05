@@ -351,6 +351,7 @@ export default function App() {
     setModel(preset.model);
     setStageState(STAGE_META[preset.model.template].init(preset.model));
     setPresetKey(preset.key);
+    setQuestionImage(null);
     if (annotationRef.current) annotationRef.current.clear();
     setAnnotating(false);
     setSheet(null);
@@ -359,6 +360,8 @@ export default function App() {
 
   const [homeImage, setHomeImage] = React.useState(null);
   const [dockImage, setDockImage] = React.useState(null);
+  /* 当前教具所依据的原题图片（详情页「查看完整原题」弹框置顶展示，并随教具入库） */
+  const [questionImage, setQuestionImage] = React.useState(null);
   const [entrySource, setEntrySource] = React.useState('home');
   const [stageScale, setStageScale] = React.useState(1);
 
@@ -379,7 +382,7 @@ export default function App() {
     }, 520);
   };
 
-  const openWidget = (widget, source = 'home') => {
+  const openWidget = (widget, source = 'home', record = null) => {
     if (!widget) return;
     const check = validateWidget(schema, widget);
     if (!check.ok) {
@@ -388,6 +391,7 @@ export default function App() {
     }
     setModel(widget);
     setStageState(STAGE_META[widget.template].init(widget));
+    setQuestionImage(record?.image ? { dataUrl: record.image, name: record.imageName || '原题图片' } : null);
     const k = keyOfTitle(widget.meta.title);
     if (k) setPresetKey(k);
     if (annotationRef.current) annotationRef.current.clear();
@@ -440,10 +444,12 @@ export default function App() {
       const repaired = (res.repairs || []).length;
       const ok = applyModel(res.widget, repaired ? `已为你生成交互教具（自动修复 ${repaired} 处格式）` : '已为你生成交互教具');
       if (ok) {
+        const shotData = shot ? { dataUrl: shot.dataUrl, name: shot.name || '原题图片' } : null;
+        setQuestionImage(shotData);
         // 等舞台真实完成首帧（captureStageThumb 内部再等两帧并做像素校验）
         setTimeout(async () => {
           const thumb = await captureStageThumb();
-          upsertWidget(res.widget, { thumb, thumbVersion: 2 }).catch(() => {});
+          upsertWidget(res.widget, { thumb, thumbVersion: 2, image: shotData }).catch(() => {});
         }, 320);
       }
       if (ok && from === 'home') {
@@ -622,7 +628,7 @@ export default function App() {
             <LibraryView
               items={library}
               onOpen={(rec) => {
-                openWidget(rec.widget, 'library');
+                openWidget(rec.widget, 'library', rec);
                 healThumb(rec.widget, rec.thumb, rec.thumbVersion);
               }}
               onRename={(rec, title) => renameLibraryItem(rec.id, title)}
@@ -851,6 +857,19 @@ export default function App() {
                   ✕ 收起
                 </button>
               </div>
+              {questionImage?.dataUrl ? (
+                <div
+                  data-question-image
+                  className="flex justify-center"
+                  style={{ marginTop: 16, borderRadius: 16, overflow: 'hidden', background: 'var(--surface-2)' }}
+                >
+                  <img
+                    src={questionImage.dataUrl}
+                    alt={questionImage.name || '原题图片'}
+                    style={{ display: 'block', maxWidth: '100%', maxHeight: '46vh', width: 'auto', height: 'auto', objectFit: 'contain' }}
+                  />
+                </div>
+              ) : null}
               <p style={{ marginTop: 16, fontSize: 23, lineHeight: 1.75, color: 'var(--ink)' }}>{qm.rawText || qm.ask}</p>
               {qm.ask && (
                 <div className="mt-6 flex items-center gap-3 pt-4" style={{ borderTop: '1px solid var(--hairline)' }}>
