@@ -1020,8 +1020,8 @@ export default function VoiceDock({
         style={{
           ...glass,
           height: 76,
-          padding: 12,
-          gap: 12,
+          padding: '0.75rem',
+          gap: '0.75rem',
           borderRadius: 999,
           pointerEvents: 'auto',
           opacity: busy ? 0.72 : 1,
@@ -1037,14 +1037,14 @@ export default function VoiceDock({
           className="lw-press flex items-center justify-center"
           style={{
             height: 48,
-            minWidth: 128,
-            padding: '0 20px',
-            gap: 8,
+            minWidth: '8rem',
+            padding: '0 1.25rem',
+            gap: '0.5rem',
             borderRadius: 999,
             border: 'none',
             background: 'var(--vd-pill, #f3f4f6)',
             color: INK,
-            fontSize: 16,
+            fontSize: '1rem',
             fontWeight: 500,
             cursor: 'pointer',
             whiteSpace: 'nowrap',
@@ -1063,8 +1063,8 @@ export default function VoiceDock({
             className="flex items-center justify-center"
             style={{
               height: 60,
-              minWidth: 232,
-              padding: '0 36px',
+              minWidth: '14.5rem',
+              padding: '0 2.25rem',
               borderRadius: 999,
               border: 'none',
               background: 'var(--vd-pill, #f3f4f6)',
@@ -1084,14 +1084,14 @@ export default function VoiceDock({
             className="lw-press flex items-center justify-center"
             style={{
               height: 60,
-              minWidth: home ? 232 : 0,
-              padding: '0 36px',
-              gap: 12,
+              minWidth: home ? '14.5rem' : 0,
+              padding: '0 2.25rem',
+              gap: '0.75rem',
               borderRadius: 999,
               border: 'none',
               background: INK,
               color: 'var(--vd-on-brand, #fff)',
-              fontSize: 16,
+              fontSize: '1rem',
               fontWeight: 700,
               transition: `width 300ms ${EASE_IOS}, background-color 300ms ${EASE_IOS}, transform 200ms ${EASE_IOS}`,
               cursor: busy ? 'not-allowed' : 'pointer',
@@ -1112,14 +1112,14 @@ export default function VoiceDock({
           className="lw-press relative flex items-center justify-center"
           style={{
             height: 48,
-            minWidth: 128,
-            padding: '0 20px',
-            gap: 8,
+            minWidth: '8rem',
+            padding: '0 1.25rem',
+            gap: '0.5rem',
             borderRadius: 999,
             border: 'none',
             background: 'var(--vd-pill, #f3f4f6)',
             color: INK,
-            fontSize: 16,
+            fontSize: '1rem',
             fontWeight: 500,
             cursor: 'pointer',
           }}

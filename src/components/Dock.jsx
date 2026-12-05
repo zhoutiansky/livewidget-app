@@ -11,7 +11,7 @@ import { IconArrowLeft, IconPencil, IconUndo, IconWindow } from '../lib/icons.js
  *    不做宽度动画（宽度动画会带动中间胶囊抖动）。
  */
 
-function CapButton({ icon, label, onClick, active, ariaLabel, testId, pad = 20, gap = 8 }) {
+function CapButton({ icon, label, onClick, active, ariaLabel, testId, pad = '1.25rem', gap = '0.5rem' }) {
   return (
     <button
       type="button"
@@ -23,7 +23,7 @@ function CapButton({ icon, label, onClick, active, ariaLabel, testId, pad = 20, 
       className="lw-press flex items-center transition-colors"
       style={{
         color: active ? 'var(--accent)' : 'var(--ink-2)',
-        fontSize: 16,
+        fontSize: '1rem',
         fontWeight: 500,
         lineHeight: 1.2,
         whiteSpace: 'nowrap',
@@ -167,7 +167,7 @@ export default function Dock({
   /* 左右两组工具胶囊：与中间 VoiceDock 同一套毛玻璃 + 阴影 + 48 高 */
   const glassPill = {
     height: 60,
-    padding: 6,
+    padding: '0.375rem',
     borderRadius: 999,
     background: 'var(--vd-glass, rgba(255,255,255,0.82))',
     border: '1px solid var(--vd-border, rgba(15,23,42,0.07))',
@@ -184,7 +184,7 @@ export default function Dock({
         width: '100%',
         maxWidth: '100%',
         minWidth: 0,
-        paddingInline: 16,
+        paddingInline: '1rem',
         boxSizing: 'border-box',
         display: 'grid',
         placeItems: 'start center',
@@ -196,13 +196,13 @@ export default function Dock({
         style={{
           gridArea: '1 / 1',
           width: '100%',
-          maxWidth: 'min(1180px, calc(100vw - 32px))',
+          maxWidth: 'min(73.75rem, calc(100vw - 2rem))',
           boxSizing: 'border-box',
           margin: '0 auto',
           display: 'grid',
           gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
           alignItems: 'center',
-          columnGap: 24,
+          columnGap: '1.5rem',
           opacity: annotating ? 0 : 1,
           transform: annotating ? 'translateY(10px) scale(0.97)' : 'translateY(0) scale(1)',
           transition: 'opacity 200ms var(--ease-ios), transform 240ms var(--ease-ios)',
@@ -220,8 +220,8 @@ export default function Dock({
             onClick={onBack}
             ariaLabel={backLabel}
             testId="dock-back"
-            pad={16}
-            gap={6}
+            pad={'1rem'}
+            gap={'0.375rem'}
           />
         </div>
 

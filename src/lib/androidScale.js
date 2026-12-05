@@ -1,9 +1,9 @@
 /**
- * 安卓大屏缩放：用 CSS zoom 强制等比缩放（Chromium 内核 100% 生效）
+ * 安卓大屏缩放：动态调整 html 根字号（rem 基准）实现等比适配
  *
- * 背景：Android WebView 对 `meta viewport` 的动态改写常常被忽略；
- * 而 `document.documentElement.style.zoom` 由 Chromium 直接参与布局，
- * 320DPI 的 1080P/4K 横屏设备与模拟器都能按 1440 设计宽等比渲染。
+ * 背景：meta viewport 在 Android WebView 常被忽略；而 CSS zoom 会让 100vh 与
+ * position: fixed 元素与真实视口脱节（侧栏悬空、右侧留白、底栏不缩放）。
+ * 改为调整根字号后，rem 尺寸等比缩小，视口单位与 fixed 定位仍以真实窗口为准。
  */
 
 const DESIGN_WIDTH = 1440;
@@ -23,13 +23,15 @@ export function applyAndroidScale() {
   const landscape = w > h;
 
   if (isAndroidShell() && landscape && w > 0 && w < MIN_VIEWPORT) {
-    const scale = Math.max(0.5, Math.min(1, w / DESIGN_WIDTH));
-    const value = String(Math.round(scale * 1000) / 1000);
-    if (root.style.zoom !== value) root.style.zoom = value;
+    /* 用根字号等比缩放：所有 rem 尺寸随之下调，100vh / fixed 定位仍然按真实视口计算，
+       不会出现 zoom 那种侧栏悬空、右侧留白、底栏错位的问题。 */
+    const rootFontSize = Math.max(10.5, Math.min(16, (w / DESIGN_WIDTH) * 16));
+    const value = `${Math.round(rootFontSize * 100) / 100}px`;
+    if (root.style.fontSize !== value) root.style.fontSize = value;
     return;
   }
   /* 非安卓或桌面浏览器：完全不影响，重置回默认 */
-  if (root.style.zoom) root.style.zoom = '';
+  if (root.style.fontSize) root.style.fontSize = '';
 }
 
 export function installAndroidScale() {
