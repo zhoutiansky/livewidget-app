@@ -9,8 +9,15 @@ const svg = (body) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="282" height="200" viewBox="0 0 282 200">${body}</svg>`,
 )}`;
 
-/* 三张视觉区分明显的学科样图：物理光学 / 数学函数 / 语文阅读 */
+/* 真实真题截图（public/demo-screenshots，来自本机「真题截图」目录） */
 export const DEMO_SHOTS = [
+  { id: 'demo-1', name: '真题_01.png', dataUrl: '/demo-screenshots/demo-1.png' },
+  { id: 'demo-2', name: '真题_02.png', dataUrl: '/demo-screenshots/demo-2.png' },
+  { id: 'demo-3', name: '真题_03.png', dataUrl: '/demo-screenshots/demo-3.png' },
+];
+
+/* 旧的 SVG 示意模板（保留给无网/资源缺失时兜底，不再默认使用） */
+const LEGACY_SVG_SHOTS = [
   {
     id: 'demo-physics',
     name: '物理·光的折射',
@@ -75,6 +82,21 @@ const normalize = (item, i) => {
  * 读取最近截屏：原生桥优先，Web/PC 回退内置样图。
  * 永远 resolve，不抛错（相册是可选能力，不能阻断主控台）。
  */
+/** 把静态资源 URL 转成 dataURL（生成接口只接受 data:image/...） */
+export async function assetToDataUrl(url) {
+  if (!url) return null;
+  if (url.startsWith('data:')) return url;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`图片读取失败（${res.status}）`);
+  const blob = await res.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('图片读取失败'));
+    reader.readAsDataURL(blob);
+  });
+}
+
 /** 是否运行在带原生桥接的 APK 壳里 */
 export function hasNativeBridge() {
   const bridge = typeof window !== 'undefined' ? window.AndroidBridge : null;

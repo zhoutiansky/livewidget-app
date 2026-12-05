@@ -417,7 +417,7 @@ export default function App() {
   };
 
   /* ── 生成：首页与 Dock 共用一条链路（秒表 + 可中止 + 失败兜底） ── */
-  const runGenerate = async (text, from, image = null) => {
+  const runGenerate = async (text, from, image = null, meta = null) => {
     const shot = image || null;
     // 只传图不写字：自动补全默认指令（前后端同一句话，API 直连也成立）
     const prompt = (text || '').trim() || (shot ? DEFAULT_IMAGE_PROMPT : '');
@@ -433,7 +433,10 @@ export default function App() {
     const iv = setInterval(() => setGen((g) => ({ ...g, elapsed: g.elapsed + 1 })), 1000);
 
     try {
-      const base = from === 'home' ? null : shouldKeepBase(prompt, model) ? model : null;
+      /* 模式与按钮文案严格一致：meta.intent === 'regen'（或带新图）→ 不传 current，走整体重生成；
+         否则沿用 shouldKeepBase 的语义判断决定是否在现有教具上改。 */
+      const forceRegen = from === 'home' || meta?.intent === 'regen';
+      const base = forceRegen ? null : shouldKeepBase(prompt, model) ? model : null;
       const res = await generateWidget({
         prompt,
         current: base,
@@ -610,7 +613,7 @@ export default function App() {
               onAnchorChange={changeAnchor}
               prompt={homePrompt}
               onPromptChange={setHomePrompt}
-              onSubmit={(text) => runGenerate(text, 'home', homeImage)}
+              onSubmit={(text, meta) => runGenerate(text, 'home', homeImage, meta)}
               image={homeImage}
               onImageChange={setHomeImage}
               onCancel={cancelGenerate}
@@ -733,7 +736,8 @@ export default function App() {
                 backLabel={entrySource === 'library' ? '返回教具库' : entrySource === 'plaza' ? '返回广场' : '返回首页'}
                 prompt={dockPrompt}
                 onPromptChange={setDockPrompt}
-                onSubmit={(text) => runGenerate(text, 'dock', dockImage)}
+                onSubmit={(text, meta) => runGenerate(text, 'dock', dockImage, meta)}
+                originalImage={questionImage?.dataUrl || null}
                 image={dockImage}
                 onImageChange={setDockImage}
                 onCancel={cancelGenerate}

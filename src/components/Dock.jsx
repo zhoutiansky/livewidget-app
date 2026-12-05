@@ -124,6 +124,7 @@ export default function Dock({
   backLabel = '返回首页',
   image = null,
   onImageChange,
+  originalImage = null,
   prompt,
   onPromptChange,
   onSubmit,
@@ -222,6 +223,7 @@ export default function Dock({
             anchor={anchor}
             onAnchorChange={onAnchorChange}
             onSubmit={onSubmit}
+            originalImage={originalImage}
             busy={busy}
             onToast={onToast}
             image={image}

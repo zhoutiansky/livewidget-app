@@ -1,7 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { useVoiceInput, cloudAsrReady, transcribeBlob, speechSupported } from '../lib/voice.js';
-import { fetchRecentScreenshots, hasNativeBridge } from '../lib/screenshots.js';
+import { fetchRecentScreenshots, hasNativeBridge, assetToDataUrl } from '../lib/screenshots.js';
 import { compressImage, isImageFile } from '../utils/imageCompress.js';
 import { GRADES, SUBJECTS_BY_GRADE, AUTO_ANCHOR } from '../lib/curriculum.js';
 
@@ -106,12 +106,15 @@ function usePresence(open, exitMs = 220) {
 
 const EASE_IOS = 'cubic-bezier(0.32, 0.72, 0, 1)';
 
-const REFINE_RE = /微调|改一下|调整|改改|调大|调小|放大|缩小|增加|减少|对比|变成变量|换成变量|拆分|展开|加上|去掉|补充|改成/;
-const REGEN_RE = /重新生成|重新做|再生成|做一个新|做一个新的|换个|换成别的|另做一个|新教具/;
+/* 「重做/换题」类意图：命中即整体重新生成。
+   注意不要收录「换成」这类宽泛词——「把这个换成变量」属于微调，
+   而「换成另一道题」由「另一道」命中，语义不冲突。 */
+const REGEN_RE =
+  /重新生成|重新做|重新出题|重新来|重做|重讲|再生成|做一个新|做个新|做一个新的|另做一个|换个|换一题|换一道|另一道|另一题|新建|新教具|换道题|换个题/;
+
 export function pickIntent(text) {
   if (!text) return 'refine';
-  if (REGEN_RE.test(text) && !REFINE_RE.test(text)) return 'regen';
-  return 'refine';
+  return REGEN_RE.test(text) ? 'regen' : 'refine';
 }
 
 /* ── 20 根音柱：随麦克风电平起伏 ── */
@@ -197,6 +200,7 @@ export default function VoiceDock({
   onAnchorChange,
   image = null,
   onImageChange,
+  originalImage = null,
   onSubmit,
   busy = false,
   onToast,
@@ -389,8 +393,11 @@ export default function VoiceDock({
     baseRef.current = '';
   };
 
+  /* 挂载了「与当前教具原图不同」的新图片 → 最高优先级按重新生成处理 */
+  const hasNewImage = !!image && !!image.dataUrl && image.dataUrl !== originalImage;
   const intent = pickIntent(text);
-  const submitLabel = home ? '立即生成' : intent === 'regen' ? '立即生成' : '微调教具';
+  const effectiveIntent = home ? 'regen' : hasNewImage ? 'regen' : intent;
+  const submitLabel = home ? '立即生成' : effectiveIntent === 'regen' ? '重新生成' : '微调教具';
   const canSubmit = !!text.trim() && !busy;
 
   const submit = () => {
@@ -401,7 +408,7 @@ export default function VoiceDock({
     setPaused(false);
     setText('');
     baseRef.current = '';
-    onSubmit?.(value, { intent, anchor: auto ? null : { grade, subject }, image });
+    onSubmit?.(value, { intent: effectiveIntent, anchor: auto ? null : { grade, subject }, image });
   };
 
   /* ── 学科抽屉 ── */
@@ -451,12 +458,17 @@ export default function VoiceDock({
     }
   };
 
-  const selectSample = (sample) => {
+  const selectSample = async (sample) => {
     if (image && image.name === sample.name) {
       onImageChange?.(null);
       return;
     }
-    onImageChange?.({ dataUrl: sample.dataUrl, width: 282, height: 200, bytes: 2048, name: sample.name });
+    try {
+      const dataUrl = await assetToDataUrl(sample.dataUrl);
+      onImageChange?.({ id: sample.id, dataUrl, width: 0, height: 0, bytes: 0, name: sample.name });
+    } catch (e) {
+      toast(e.message || '图片读取失败', 'error');
+    }
   };
 
   /* ── 渲染 ── */
@@ -600,18 +612,8 @@ export default function VoiceDock({
         animation: 'lw-drawer-up 180ms cubic-bezier(.32,.72,0,1)',
       }}
     >
-      <div className="flex items-center justify-between" style={{ padding: '23px 19px 16px', borderBottom: '1px solid var(--vd-border, rgba(15,23,42,0.07))' }}>
+      <div style={{ padding: '23px 19px 16px', borderBottom: '1px solid var(--vd-border, rgba(15,23,42,0.07))' }}>
         <span style={{ fontSize: 20, fontWeight: 700, color: INK }}>大屏相册 / 最近截屏</span>
-        <button
-          type="button"
-          aria-label="关闭相册"
-          data-voice-close
-          onClick={closeDrawer}
-          className="lw-press"
-          style={{ width: 44, height: 44, display: 'grid', placeItems: 'center', background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--vd-ink-2, #525b6b)' }}
-        >
-          {ICON.close(22)}
-        </button>
       </div>
 
       <div className="grid grid-cols-4" style={{ gap: 12, padding: '24px 19px 28px', alignItems: 'stretch' }}>
