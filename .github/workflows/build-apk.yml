@@ -34,8 +34,10 @@ jobs:
       - name: Build web assets
         run: npm run build
 
+      # 必须 sync（copy + update）：android/capacitor-cordova-android-plugins 是生成物、不入仓，
+      # 只 copy 会导致 gradle 找不到 cordova.variables.gradle
       - name: Sync Capacitor (web → android)
-        run: npx cap copy android
+        run: npx cap sync android
 
       - name: Show Android SDK info
         run: |
