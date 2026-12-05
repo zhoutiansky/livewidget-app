@@ -738,7 +738,7 @@ export default function VoiceDock({
         }}
         ref={transcriptRef}
       >
-        {text.trim() ? text : placeholder}
+        {text.trim() ? text : voice.listening && voice.level > 0.04 ? '正在聆听并实时识别中...' : placeholder}
       </div>
 
       {image ? (

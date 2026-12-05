@@ -19,8 +19,8 @@ import { apiUrl } from './api.js';
 const VAD_ON = 0.02; // rms 阈值
 const VAD_MIN_SPEECH_MS = 600;
 const VAD_SILENCE_MS = 1500;
-const PARTIAL_EVERY_MS = 2000; // 边说边出字：每 2s 切片上传一次（国内网络不依赖 Web Speech）
-const ASR_BITS_PER_SECOND = 24000; // 单声道低码率：上传体积约为默认的 1/5
+const PARTIAL_EVERY_MS = 1200; // 边说边出字：每 1.2s 用累计 Blob 上传一次（24kbps 纯人声，跨境也轻）
+const ASR_BITS_PER_SECOND = 24000; // 显式 24kbps 单声道：纯人声足够，体积约为默认的 1/5
 
 const ERR_TEXT = {
   'not-allowed': '麦克风权限被拒绝，请在地址栏的站点设置里允许麦克风后重试',

@@ -53,7 +53,7 @@ export default function GenerationOverlay({ prompt, leaving = false, onCancel })
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 80,
+        zIndex: 100,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
