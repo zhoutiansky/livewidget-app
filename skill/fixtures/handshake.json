@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.0",
+  "template": "InteractiveCanvasStage",
+  "meta": {
+    "title": "手拉手模型全等",
+    "subject": "数学",
+    "accent": "indigo",
+    "grade": "初中"
+  },
+  "pedagogy": {
+    "keyPoint": "共顶点等腰三角形旋转时，△OAC≌△OBD，故 AC=BD 恒成立。",
+    "misconceptions": [
+      "以为旋转后 AC 与 BD 只是近似相等",
+      "误把 OA=OB 当成 AC=BD 的全部原因",
+      "忽略 ∠AOC=∠BOD 这一关键夹角"
+    ],
+    "variables": [
+      "旋转角 θ",
+      "顶角 α"
+    ]
+  },
+  "caption": {
+    "text": "拖动 θ 或 α，△OAC 与 △OBD 始终全等，所以 AC = BD 保持不变。",
+    "tone": "insight"
+  },
+  "data": {
+    "kind": "programmable",
+    "formula": "OA=OB, OC=OD, ∠AOB=∠COD=α",
+    "formulaNote": "手拉手全等模型",
+    "controls": [
+      {
+        "id": "theta",
+        "key": "theta",
+        "type": "slider",
+        "label": "旋转角 θ",
+        "min": 0,
+        "max": 160,
+        "step": 1,
+        "default": 60,
+        "unit": "°"
+      },
+      {
+        "id": "alpha",
+        "key": "alpha",
+        "type": "slider",
+        "label": "顶角 α",
+        "min": 30,
+        "max": 120,
+        "step": 1,
+        "default": 60,
+        "unit": "°"
+      }
+    ],
+    "telemetryScript": "const th=params.theta*Math.PI/180; return {values:[{label:'旋转角 θ',value:params.theta.toFixed(0),unit:'°'},{label:'顶角 α',value:params.alpha.toFixed(0),unit:'°'},{label:'AC : BD',value:'1.00',unit:''}],formula:'OA=OB, OC=OD, ∠AOB=∠COD=α',note:'△OAC ≌ △OBD（SAS），AC = BD 恒成立',warn:false};",
+    "drawScript": "const {width:w,height:h,params:p,theme:T,draw:D}=api; const deg=Math.PI/180; const O={x:w*0.50,y:h*0.49}; const R=Math.min(w*0.33,h*0.49); const R1=R*0.86; const R2=R; const a=p.alpha*deg; const th=p.theta*deg; const base=-Math.PI/2; const hf=a/2; const angA=base-hf; const angB=base+hf; const angC=angA+th; const angD=angB+th; const pt1=(ang)=>({x:O.x+R1*Math.cos(ang),y:O.y+R1*Math.sin(ang)}); const pt2=(ang)=>({x:O.x+R2*Math.cos(ang),y:O.y+R2*Math.sin(ang)}); const A=pt1(angA); const B=pt1(angB); const C=pt2(angC); const Dp=pt2(angD); D.line(O.x,O.y,A.x,A.y,{stroke:T.ink,width:2.2}); D.line(O.x,O.y,B.x,B.y,{stroke:T.ink,width:2.2}); D.line(A.x,A.y,B.x,B.y,{stroke:T.ink,width:2.2}); D.line(O.x,O.y,C.x,C.y,{stroke:T.ink,width:2.2}); D.line(O.x,O.y,Dp.x,Dp.y,{stroke:T.ink,width:2.2}); D.line(C.x,C.y,Dp.x,Dp.y,{stroke:T.ink,width:2.2}); D.line(A.x,A.y,C.x,C.y,{stroke:T.accent,width:2.8}); D.line(B.x,B.y,Dp.x,Dp.y,{stroke:T.accent,width:2.8}); D.arc(O.x,O.y,R1*0.28,angA,angB,{stroke:T.muted,width:1.4,dashed:[5,5]}); const midAB=(angA+angB)/2; D.label('α',O.x+Math.cos(midAB)*R1*0.36,O.y+Math.sin(midAB)*R1*0.36,{size:15,color:T.muted,weight:'600'}); D.arc(O.x,O.y,R*0.42,angA,angC,{stroke:T.accent,width:1.5,dashed:[6,6]}); const midAC=angA+th/2; D.label('θ',O.x+Math.cos(midAC)*R*0.50,O.y+Math.sin(midAC)*R*0.50,{size:15,color:T.accent,weight:'600'}); const putLabel=(P,t)=>{const vx=P.x-O.x,vy=P.y-O.y;const L=Math.sqrt(vx*vx+vy*vy)||1;D.label(t,P.x+vx/L*18,P.y+vy/L*18,{size:16,color:T.ink,weight:'600'});}; putLabel(A,'A'); putLabel(B,'B'); putLabel(C,'C'); putLabel(Dp,'D'); D.point(A.x,A.y,{r:6,stroke:T.ink}); D.point(B.x,B.y,{r:6,stroke:T.ink}); D.point(C.x,C.y,{r:6,stroke:T.ink}); D.point(Dp.x,Dp.y,{r:6,stroke:T.ink}); D.circle(O.x,O.y,7,{fill:T.accent,stroke:T.ink,width:1.5}); D.label('O',O.x-18,O.y+20,{size:16,color:T.ink,weight:'600'}); D.pill('AC = BD',w*0.5,26,{size:18,color:T.ink});"
+  },
+  "questionMeta": null
+}

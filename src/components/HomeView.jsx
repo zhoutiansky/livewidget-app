@@ -14,10 +14,10 @@ import { IconSpark } from '../lib/icons.jsx';
  */
 
 const HOME_CARDS = [
-  { key: 'sushi', accent: 'inkTeal', subject: '语文 · 历史' },
+  { key: 'handshake', accent: 'terracotta', subject: '数学 · 几何' },
   { key: 'refraction', accent: 'indigo', subject: '物理 · 光学' },
   { key: 'cell', accent: 'sage', subject: '生物 · 细胞' },
-  { key: 'syntax', accent: 'terracotta', subject: '英语 · 句法' },
+  { key: 'unitcircle', accent: 'inkTeal', subject: '数学 · 三角' },
 ];
 
 export default function HomeView({

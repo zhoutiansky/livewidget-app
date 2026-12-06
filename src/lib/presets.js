@@ -6,6 +6,7 @@ import sushi from '../../skill/fixtures/sushi-timeline.json';
 import refraction from '../../skill/fixtures/light-refraction.json';
 import cell from '../../skill/fixtures/cell-anatomy.json';
 import unitCircle from '../../skill/fixtures/unit-circle.json';
+import handshake from '../../skill/fixtures/handshake.json';
 import syntax from '../data/plaza/syntax.json';
 
 export const PRESETS = [
@@ -38,6 +39,12 @@ export const PRESETS = [
     label: '单位圆与三角函数',
     hint: '数学 · InteractiveCanvasStage',
     model: unitCircle,
+  },
+  {
+    key: 'handshake',
+    label: '手拉手全等模型',
+    hint: '数学 · InteractiveCanvasStage · programmable',
+    model: handshake,
   },
 ];
 
