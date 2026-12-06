@@ -1,5 +1,6 @@
 import React from 'react';
 import WidgetCard from './WidgetCard.jsx';
+import { accentForSubject } from '../lib/subjectAccent.js';
 import { PLAZA, PLAZA_GROUPS, engineOf } from '../lib/plaza.js';
 
 /**
@@ -77,7 +78,7 @@ export default function PlazaView({ onOpen, theme = 'paper' }) {
               title={p.widget.meta.title}
               subject={`${p.widget.meta.subject}${p.widget.meta.grade ? ` · ${p.widget.meta.grade}` : ''}`}
               kind={p.widget.data?.kind}
-              accent={p.widget.meta.accent}
+              accent={accentForSubject(p.widget.meta.subject, p.widget.meta.accent)}
               coverKey={p.key}
               theme={theme}
               badge={engineOf(p.widget)}

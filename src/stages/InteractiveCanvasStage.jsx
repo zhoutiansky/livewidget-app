@@ -469,6 +469,10 @@ function CanvasBody({ model, state }) {
   const ph = kind === 'refraction' ? refractionPhysics(deg, state.mode) : null;
   const norm = ((deg % 360) + 360) % 360;
   const nearTan = Math.min(Math.abs(norm - 90), Math.abs(norm - 270));
+  /* 光学专属「全反射」胶囊：只有 refraction 且真的发生全反射时才出现；
+     其他 kind（unitCircle / programmable）绝不渲染光学文案，其边界提示由右栏 critical 卡负责。 */
+  const tirCapsule = kind === 'refraction' && ph && ph.tir ? { text: '全反射 · 折射光消失' } : null;
+  /* warn 仅用于右栏临界卡的强调配色，与左上胶囊解耦 */
   const warn = kind === 'refraction' ? !!(ph && ph.tir) : nearTan < 8;
   const showCritical = !!model.data.critical && (kind === 'refraction' || nearTan < 14);
 
@@ -476,14 +480,15 @@ function CanvasBody({ model, state }) {
     <div className="flex h-full min-h-0">
       <div ref={wrapRef} className="relative min-w-0 flex-1">
         <canvas ref={canvasRef} className="h-full w-full" style={{ display: 'block' }} />
-        {warn && (
+        {tirCapsule && (
           <div
+            data-tir-capsule
             className="rise absolute left-7 top-6 flex items-center gap-3 rounded-2xl px-5 py-3"
             style={{ background: 'var(--surface)', border: '1px solid var(--hairline)', boxShadow: 'var(--shadow-float)' }}
           >
             <span className="warn-pulse h-2 w-2 rounded-full" style={{ background: 'var(--warn, #b4622f)' }} />
             <span className="text-[15px] font-medium" style={{ color: 'var(--warn, #b4622f)' }}>
-              全反射 · 折射光消失
+              {tirCapsule.text}
             </span>
           </div>
         )}

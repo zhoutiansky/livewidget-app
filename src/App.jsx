@@ -13,6 +13,7 @@ import { Stage as TimelineStage, Controls as TimelineControls, makeInitialState 
 import { Stage as CanvasStage, Controls as CanvasControls, makeInitialState as canvasInit } from './stages/InteractiveCanvasStage.jsx';
 import { Stage as AnatomyStage, Controls as AnatomyControls, makeInitialState as anatomyInit } from './stages/AnatomyBlockStage.jsx';
 import { PRESETS } from './lib/presets.js';
+import { accentForSubject } from './lib/subjectAccent.js';
 import { PLAZA, PLAZA_BY_KEY } from './lib/plaza.js';
 import { RailSlotProvider } from './lib/railSlot.jsx';
 import { loadAnchor, saveAnchor, toPayload, labelOf } from './lib/curriculum.js';
@@ -234,7 +235,8 @@ export default function App() {
 
   const qm = model && model.questionMeta && (model.questionMeta.givens || []).length >= 2 ? model.questionMeta : null;
   const meta = STAGE_META[model.template];
-  const accent = model.meta.accent;
+  /* 学科色全局归一：数理化统一 indigo，不跟随模型随机给的 accent */
+  const accent = accentForSubject(model.meta.subject, model.meta.accent);
 
   const notify = (kind, text) => setToast({ kind, text: clampText(text) });
 
